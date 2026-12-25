@@ -31,6 +31,8 @@ def decode_report(raw):
         "gap_init": bool(raw[3] & 2),
         "services": bool(raw[3] & 4),
         "start_scheduled": bool(raw[3] & 8),
+        "preferred_configured": bool(raw[3] & 16),
+        "interval_request_status": raw[6] if raw[7] & 1 else None,
         "adv_enable_status": raw[4],
         "start_status": raw[5],
         "gap_raw": gap,
