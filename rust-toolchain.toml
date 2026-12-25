@@ -1,0 +1,5 @@
+[toolchain]
+channel = "nightly-2026-08-09"
+targets = ["riscv32imac-unknown-none-elf"]
+components = ["llvm-tools-preview", "rustfmt"]
+profile = "minimal"

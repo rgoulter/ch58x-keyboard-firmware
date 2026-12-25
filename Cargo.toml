@@ -1,0 +1,39 @@
+[package]
+name = "ch58x-keyboard-firmware"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[features]
+# Keep the proven 1c300ff feature configuration intact for the first parity build.
+default = ["dual-mode-wabble60-preferred-conn"]
+ble-internal-32k-bench = ["ch58x-hal/ble-internal-32k-bench"]
+dual-mode-wabble60-bench = ["ble-internal-32k-bench"]
+dual-mode-wabble60-keymap = ["dual-mode-wabble60-bench"]
+dual-mode-wabble60-passkey = ["dual-mode-wabble60-keymap"]
+dual-mode-wabble60-passkey-status = ["dual-mode-wabble60-passkey"]
+dual-mode-wabble60-fast-conn = ["dual-mode-wabble60-passkey-status"]
+dual-mode-wabble60-preferred-conn = ["dual-mode-wabble60-fast-conn"]
+
+[dependencies]
+# Prepared from the verified local HAL checkpoint by tools/prepare-hal.sh.
+ch58x-hal = { path = "deps/ch58x-hal", version = "=0.0.2" }
+critical-section = "=1.2.0"
+qingke = { version = "=0.1.12", features = ["critical-section-impl"] }
+qingke-rt = { version = "=0.1.12", features = ["highcode"] }
+embassy-sync = "=0.5.0"
+panic-halt = "=0.2.0"
+
+[profile.release]
+panic = "abort"
+opt-level = "z"
+lto = true
+codegen-units = 1
+
+[[bin]]
+name = "dual-mode-keyboard"
+path = "src/main.rs"
+test = false
+bench = false
+required-features = ["dual-mode-wabble60-preferred-conn"]
