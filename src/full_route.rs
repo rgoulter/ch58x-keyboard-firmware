@@ -1,8 +1,11 @@
-//! Keyboard-report routing between the existing, separately epoch-tagged transports.
+//! Adapter from the existing USB/BLE drivers to the transport policy.
 use super::route::{Route, State};
+use super::transport_policy::{
+    self as policy, BleLink, BleProfile, Epoch, Intent, Link, Links, Policy, Snapshot,
+    SuspendPolicy, Target, Ticks, UsbLink,
+};
+
 pub type Report = [u8; 8];
-const NEUTRAL: Report = [0; 8];
-const CAPACITY: usize = 16;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Send {
@@ -17,142 +20,100 @@ pub enum Action {
     CancelUsb(u32),
 }
 
-#[derive(Default)]
-pub struct Router {
-    active: Option<(Route, u32)>,
-    epochs: [u32; 2],
-    sent: [Report; 2],
-    needs_sync: [bool; 2],
-    latest: Report,
-    queue: [Report; CAPACITY],
-    len: usize,
-    handoff_since: Option<u32>,
+pub struct Router(Policy);
+
+impl Default for Router {
+    fn default() -> Self {
+        let mut policy = Policy::default();
+        // WABBLE-60 has no VBUS observation in this driver. Preserve the
+        // tested fallback on USB suspension/unplug. Do not claim sleep and
+        // unplug can be distinguished until a board-specific signal exists.
+        policy.intend(Intent::SetSuspendPolicy(SuspendPolicy::Fallback), Ticks(0));
+        Self(policy)
+    }
 }
 
-fn index(route: Route) -> usize {
-    match route {
-        Route::Usb => 0,
-        Route::Ble => 1,
-    }
+fn profile() -> BleProfile {
+    BleProfile::from_index(0).unwrap()
 }
 
 impl Router {
     #[cfg(feature = "dual-mode-wabble60-passkey")]
     pub fn suppress(&mut self) {
-        self.latest = NEUTRAL;
-        self.queue[0] = NEUTRAL;
-        self.len = 1;
+        self.0.suppress();
     }
 
     pub fn observe(&mut self, report: Report) {
-        if report == self.latest {
-            return;
-        }
-        self.latest = report;
-        if self.active.is_some() {
-            // A blocked transport cannot justify stalling keymap time. If the
-            // finite edge queue fills, converge on the latest state.
-            if self.len == CAPACITY {
-                self.len = 0;
-            }
-            self.queue[self.len] = report;
-            self.len += 1;
-        }
+        self.0.observe(report);
     }
 
     pub fn poll(&mut self, now: u32, paths: [State; 2]) -> Option<Action> {
-        for (i, path) in paths.iter().enumerate() {
-            if self.epochs[i] != path.epoch {
-                self.epochs[i] = path.epoch;
-                self.sent[i] = NEUTRAL;
-                self.needs_sync[i] = false;
-            }
-        }
-        let target = if paths[0].ready {
-            Some((Route::Usb, paths[0].epoch))
-        } else if paths[1].ready {
-            Some((Route::Ble, paths[1].epoch))
-        } else {
-            None
+        let [usb, ble] = paths;
+        let snapshot = Snapshot {
+            now: Ticks(now),
+            links: Links {
+                usb: Link {
+                    state: if usb.ready {
+                        UsbLink::Enumerated
+                    } else {
+                        UsbLink::Disconnected
+                    },
+                    epoch: Epoch::new(usb.epoch),
+                    busy: usb.busy,
+                },
+                ble: Link {
+                    state: if ble.ready {
+                        BleLink::Authenticated { profile: profile() }
+                    } else {
+                        BleLink::Idle
+                    },
+                    epoch: Epoch::new(ble.epoch),
+                    busy: ble.busy,
+                },
+                ..Links::default()
+            },
         };
-        if target != self.active {
-            let mut cancel = None;
-            if let Some((old, epoch)) = self.active {
-                let path = paths[index(old)];
-                let since = *self.handoff_since.get_or_insert(now);
-                if path.epoch == epoch && path.ready && now.wrapping_sub(since) < 80 {
-                    if path.busy {
-                        return None;
-                    }
-                    if self.sent[index(old)] != NEUTRAL {
-                        return Some(Action::Send(Send {
-                            route: old,
-                            epoch,
-                            report: NEUTRAL,
-                        }));
-                    }
-                }
-                if old == Route::Usb && path.epoch == epoch && path.busy {
-                    self.needs_sync[index(old)] = true;
-                    cancel = Some(epoch);
-                }
+        // Single existing BLE profile; dongle and explicit pairing/control
+        // actions are not wired on this board. Keep the established passkey,
+        // advertising and reconnect paths in the BLE driver.
+        match self.0.poll_reports(&snapshot)? {
+            policy::Action::SendReport {
+                target,
+                epoch,
+                report,
+            } => {
+                let route = match target {
+                    Target::Usb => Route::Usb,
+                    Target::Ble(_) => Route::Ble,
+                    Target::Dongle => unreachable!("no dongle link"),
+                };
+                Some(Action::Send(Send {
+                    route,
+                    epoch: epoch.get(),
+                    report,
+                }))
             }
-            self.active = target;
-            self.handoff_since = None;
-            self.len = 0;
-            if let Some((route, _)) = target {
-                // Do not migrate old host's queued strokes to new host.
-                self.queue[0] = self.latest;
-                self.len = 1;
-                if self.sent[index(route)] == self.latest && !self.needs_sync[index(route)] {
-                    self.len = 0;
-                }
-            }
-            if let Some(epoch) = cancel {
-                return Some(Action::CancelUsb(epoch));
-            }
-        } else if self.handoff_since.take().is_some() {
-            self.queue[0] = self.latest;
-            self.len = 1;
-        }
-        let (route, epoch) = self.active?;
-        let i = index(route);
-        if paths[i].busy {
-            return None;
-        }
-        while self.len != 0 && self.queue[0] == self.sent[i] && !self.needs_sync[i] {
-            self.pop();
-        }
-        if self.len == 0 {
-            return None;
-        }
-        Some(Action::Send(Send {
-            route,
-            epoch,
-            report: self.queue[0],
-        }))
-    }
-
-    pub fn accepted(&mut self, sender: Send) {
-        if self.active != Some((sender.route, sender.epoch)) {
-            return;
-        }
-        self.sent[index(sender.route)] = sender.report;
-        self.needs_sync[index(sender.route)] = false;
-        if self.handoff_since.is_none() && self.len != 0 && self.queue[0] == sender.report {
-            self.pop();
+            policy::Action::CancelUsb(epoch) => Some(Action::CancelUsb(epoch.get())),
+            _ => unreachable!("report routing cannot emit control actions"),
         }
     }
 
-    fn pop(&mut self) {
-        self.queue.copy_within(1..self.len, 0);
-        self.len -= 1;
+    pub fn accepted(&mut self, send: Send) {
+        self.0.accepted(policy::Action::SendReport {
+            target: match send.route {
+                Route::Usb => Target::Usb,
+                Route::Ble => Target::Ble(profile()),
+            },
+            epoch: Epoch::new(send.epoch),
+            report: send.report,
+        });
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    const NEUTRAL: Report = [0; 8];
     const PRESS: Report = [2, 0, 4, 5, 0, 0, 0, 0];
     fn ready(epoch: u32) -> State {
         State {
@@ -189,7 +150,13 @@ mod tests {
         let path = [ready(1), State::default()];
         assert_eq!(r.poll(0, path), None);
         r.observe(PRESS);
-        let busy = [State { busy: true, ..ready(1) }, State::default()];
+        let busy = [
+            State {
+                busy: true,
+                ..ready(1)
+            },
+            State::default(),
+        ];
         assert_eq!(r.poll(1, busy), None);
         r.observe(NEUTRAL);
         let event = r.poll(2, path);

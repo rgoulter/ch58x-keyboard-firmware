@@ -79,6 +79,22 @@ On Linux, `just status` reads the vendor USB HID feature report.
 It needs read access to the matching hidraw device; it does not send keys or
 display passkeys.
 
+## Transport policy
+
+`src/transport_policy/` contains the hardware-independent policy for choosing
+and handing off report destinations. The live WABBLE-60 adapter
+(`src/full_route.rs`) supplies the existing driver's readiness and epoch
+observations and uses only report routing and USB cancellation actions.
+
+The adapter retains the tested USB-first fallback to BLE when USB cannot send.
+The driver does not distinguish a suspended host from an unplugged cable;
+holding USB through suspend requires a reliable board-specific observation.
+The policy models pinned outputs, BLE profiles, pairing windows and a dongle,
+but the firmware does not implement these controls yet. Existing physical
+passkey entry, BLE connection handling and advertising remain unchanged.
+The policy's host tests exercise these modeled states separately from the
+hardware integration.
+
 ## Flashing
 
 To flash manually on a machine with WABBLE-60 connected in ISP mode,

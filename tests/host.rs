@@ -5,6 +5,9 @@
 mod route;
 #[path = "../src/full_route.rs"]
 mod full_route;
+#[path = "../src/transport_policy/mod.rs"]
+#[allow(unused_imports)]
+mod transport_policy;
 #[path = "../src/wabble.rs"]
 mod wabble;
 #[path = "../src/keymap.rs"]

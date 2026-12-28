@@ -25,6 +25,9 @@ mod board;
 mod conn_interval;
 #[cfg(feature = "dual-mode-wabble60-keymap")]
 mod full_route;
+#[cfg(feature = "dual-mode-wabble60-keymap")]
+#[allow(dead_code, unused_imports)] // Future link-control actions are intentionally not wired yet.
+mod transport_policy;
 mod isr_cell;
 #[cfg(feature = "dual-mode-wabble60-keymap")]
 mod keymap;
