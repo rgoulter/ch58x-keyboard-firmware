@@ -16,18 +16,25 @@ Generate the Smart Keymap static library from revision
 `cb2f834b5494dce978b28b0d17ba7382347022da` of Smart Keymap.
 Both source checkouts must be clean at their pinned revisions.
 
-On the development Mac, the following commands use the existing inputs.
-They work in fish:
+Prepare the local input files once, using authorized source checkouts
+and an archive matching the SHA-256 in the next section.
+The source locations are not part of the firmware configuration:
 
-```fish
-just prepare-hal "$HOME/github/ch58x-hal--dual-wabble60-passkey-status"
-just keymap "$HOME/github/smart-keymap--wabble60-keymap" \
-    "$HOME/github/rgoulter/smart-keyboard-config/keymaps/ortho-5x12/keymap.ncl"
-env CH58X_CLOCK_CALIBRATION_ARCHIVE="$HOME/scratch/wabble60-baseline-transfer/libch58x_clock_calibration.a" \
-    SMART_KEYMAP_LIB_DIR="$PWD/target/keymap-lib" \
-    just build --offline
+```sh
+just prepare-hal /path/to/ch58x-hal
+just prepare-calibration /path/to/libch58x_clock_calibration.a
+just keymap /path/to/smart-keymap /path/to/keymap.ncl
+just build --offline
 just test
 ```
+
+The build uses `deps/ch58x-hal`, `inputs/libch58x_clock_calibration.a`
+and `target/keymap-lib/libsmart_keymap.a` within the checkout.
+These prepared inputs are ignored by Git.
+To supply a different generated keymap archive directory,
+set `SMART_KEYMAP_LIB_DIR`; the calibrated SDK input can be supplied
+via `CH58X_CLOCK_CALIBRATION_ARCHIVE` instead of installing it locally.
+The calibration hash is checked on each build.
 
 Omit `--offline` when Cargo's cache has not been populated.
 The output is `target/flash/wabble60.bin`, with the ELF alongside it.

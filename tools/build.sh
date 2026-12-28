@@ -3,13 +3,12 @@
 set -eu
 cd "$(dirname "$0")/.."
 sh tools/check-hal.sh
-: "${CH58X_CLOCK_CALIBRATION_ARCHIVE:?set CH58X_CLOCK_CALIBRATION_ARCHIVE to the calibrated SDK archive}"
-: "${SMART_KEYMAP_LIB_DIR:?set SMART_KEYMAP_LIB_DIR to the Smart Keymap archive directory}"
-test -f "$CH58X_CLOCK_CALIBRATION_ARCHIVE"
-test -f "$SMART_KEYMAP_LIB_DIR/libsmart_keymap.a"
-# HAL's vendor calibration is part of the runtime, not an interchangeable keymap.
-if [ "$(shasum -a 256 "$CH58X_CLOCK_CALIBRATION_ARCHIVE" | cut -d ' ' -f 1)" != d71566c6965ebed5f4831500ff60efabfc572b6d309a8148234522f78dcb7a79 ]; then
-    echo "Calibration archive does not match the board-tested input." >&2
+# Prepared inputs are local to the checkout; callers can override either archive.
+export CH58X_CLOCK_CALIBRATION_ARCHIVE="${CH58X_CLOCK_CALIBRATION_ARCHIVE:-$PWD/inputs/libch58x_clock_calibration.a}"
+export SMART_KEYMAP_LIB_DIR="${SMART_KEYMAP_LIB_DIR:-$PWD/target/keymap-lib}"
+sh tools/check-calibration.sh "$CH58X_CLOCK_CALIBRATION_ARCHIVE"
+if [ ! -f "$SMART_KEYMAP_LIB_DIR/libsmart_keymap.a" ]; then
+    echo "Prepare Smart Keymap first: just keymap /path/to/smart-keymap /path/to/keymap.ncl" >&2
     exit 1
 fi
 case "$(rustc -V)" in
