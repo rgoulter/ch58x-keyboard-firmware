@@ -715,3 +715,44 @@ fn bonded_reconnect_can_encrypt_within_the_authentication_timeout() {
     assert!(!early.contains(Action::DisconnectUnauthenticated));
     assert_eq!(sends(&ready), &[(Target::Ble(profile(0)), PRESS)]);
 }
+
+#[test]
+fn batched_intents_do_not_overflow_actions_during_handoff() {
+    // Assemble: begin leaving a busy BLE host for another profile.
+    let mut policy = Policy::default();
+    let mut mock = Mock::new();
+    mock.ble(
+        BleLink::Authenticated {
+            profile: profile(0),
+        },
+        1,
+    );
+    policy.observe(PRESS);
+    step(&mut policy, &mut mock, 0);
+    mock.links().ble.busy = true;
+    policy.intend(
+        Intent::SetPreference(OutputPreference::Pinned(Target::Ble(profile(1)))),
+        Ticks(1),
+    );
+    step(&mut policy, &mut mock, 1);
+
+    // Act: USB returns at the handoff timeout, with queued control requests.
+    mock.usb(UsbLink::Enumerated, 1);
+    policy.intend(Intent::SetPreference(OutputPreference::Auto), Ticks(81));
+    for i in 0..BleProfile::COUNT {
+        policy.intend(Intent::ClearBond(profile(i as u8)), Ticks(81));
+    }
+    policy.intend(
+        Intent::OpenPairing {
+            profile: profile(1),
+        },
+        Ticks(81),
+    );
+    let actions = step(&mut policy, &mut mock, 81);
+
+    // Assert: all queued bond clears and the report survive the poll.
+    for i in 0..BleProfile::COUNT {
+        assert!(actions.contains(Action::ClearBond(profile(i as u8))));
+    }
+    assert_eq!(sends(&actions), &[(Target::Usb, PRESS)]);
+}

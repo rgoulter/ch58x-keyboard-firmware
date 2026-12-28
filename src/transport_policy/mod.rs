@@ -53,9 +53,9 @@ pub enum Action {
 }
 
 /// The most actions one [`Policy::poll`] can return.
-/// Six covers the worst poll: a bond clear, a pairing stop, an unauthenticated disconnect,
-/// a report send, a BLE disconnect, and a reconnect.
-pub const MAX_ACTIONS: usize = 6;
+/// Up to one clear per profile, two pairing actions, one report action,
+/// one BLE disconnect and one reconnect.
+pub const MAX_ACTIONS: usize = BleProfile::COUNT + 2 + 1 + 1 + 1;
 
 /// The actions from one poll, in the order they should be carried out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,7 +74,7 @@ impl Actions {
 
     /// Appends `action`.
     ///
-    /// The policy emits at most one action per concern in a poll,
+    /// The policy has a fixed upper bound on actions in a poll,
     /// so overflowing [`MAX_ACTIONS`] is a bug in the policy rather than a runtime condition.
     pub fn push(&mut self, action: Action) {
         assert!(self.len < MAX_ACTIONS, "too many actions in one poll");
