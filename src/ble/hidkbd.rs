@@ -22,11 +22,11 @@ use core::ptr;
 use core::sync::atomic::{AtomicU8, Ordering};
 
 use hal::ble::ffi::{
-    tmos_msg_deallocate, tmos_msg_receive, tmos_start_task, GAPBOND_IO_CAP_NO_INPUT_NO_OUTPUT,
+    tmos_msg_deallocate, tmos_msg_receive, tmos_start_task,
     GAPBOND_PAIRING_MODE_INITIATE, GAPBOND_PAIRING_MODE_NO_PAIRING,
     GAPBOND_PAIRING_MODE_WAIT_FOR_REQ, GAPBOND_PERI_BONDING_ENABLED,
     GAPBOND_PERI_DEFAULT_PASSCODE, GAPBOND_PERI_IO_CAPABILITIES, GAPBOND_PERI_MITM_PROTECTION,
-    GAPBOND_PERI_PAIRING_MODE, GAPBondMgr_PasscodeRsp, GAPBondMgr_SetParameter,
+    GAPBOND_PERI_PAIRING_MODE, GAPBondMgr_SetParameter,
     GAPROLE_ADVERTISING, GAPROLE_ADVERT_DATA, GAPROLE_ADVERT_ENABLED, GAPROLE_BD_ADDR,
     GAPROLE_CONNECTED, GAPROLE_ERROR, GAPROLE_INIT, GAPROLE_SCAN_RSP_DATA, GAPROLE_STARTED,
     GAPROLE_WAITING, GGS_AddService, GGS_DEVICE_NAME_ATT, GGS_SetParameter, INVALID_CONNHANDLE,
@@ -53,7 +53,6 @@ use crate::common::{
 };
 use crate::devinfo::SYSTEM_ID;
 
-#[cfg(feature = "dual-mode-wabble60-passkey-status")]
 #[path = "../diagnostics.rs"]
 pub mod diagnostics;
 
@@ -152,7 +151,6 @@ pub unsafe fn common_init() {
     {
         let mut advert_enabled: u8 = 1;
         let status = GAPRole_SetParameter(GAPROLE_ADVERT_ENABLED, 1, &advert_enabled as *const _ as _);
-        #[cfg(feature = "dual-mode-wabble60-passkey-status")]
         diagnostics::adv_status(status.map_or_else(|e| e.get(), |()| 0));
         log_status("SetParam ADVERT_ENABLED=1", status);
         log_status(
@@ -187,15 +185,11 @@ pub unsafe fn common_init() {
     );
 
     {
-        // Stage 2: NO_PAIRING (connect-only). Stage 3: C-like keyboard bond for Apple.
-        // IO: NO_INPUT_NO_OUTPUT (Just Works). Bonding + SNV so pair COMPLETE can persist.
+        // Keyboard-only passkey entry with MITM protection requested.
+        // Bonding and SNV allow the bond to persist across resets.
         let passkey: u32 = 0;
-        let mitm: u8 = u8::from(cfg!(feature = "dual-mode-wabble60-passkey"));
-        let io_cap = if cfg!(feature = "dual-mode-wabble60-passkey") {
-            hal::ble::ffi::GAPBOND_IO_CAP_KEYBOARD_ONLY
-        } else {
-            GAPBOND_IO_CAP_NO_INPUT_NO_OUTPUT
-        };
+        let mitm: u8 = 1;
+        let io_cap = hal::ble::ffi::GAPBOND_IO_CAP_KEYBOARD_ONLY;
         let (pair_mode, bonding): (u8, u8) = if BRINGUP_ENABLE_PAIRING {
             let mode = if BRINGUP_PAIR_INITIATE {
                 GAPBOND_PAIRING_MODE_INITIATE
@@ -223,14 +217,12 @@ pub unsafe fn common_init() {
 
     {
         GGS_AddService(GATT_ALL_SERVICES).unwrap();
-        #[cfg(feature = "dual-mode-wabble60-preferred-conn")]
         configure_preferred_connection_parameters();
         GATTServApp::add_service(GATT_ALL_SERVICES).unwrap();
         println!("common_init: GAP+GATT services added");
     }
 }
 
-#[cfg(feature = "dual-mode-wabble60-preferred-conn")]
 unsafe fn configure_preferred_connection_parameters() {
     use crate::common::{
         DEFAULT_DESIRED_CONN_TIMEOUT, DEFAULT_DESIRED_MAX_CONN_INTERVAL,
@@ -274,7 +266,6 @@ unsafe extern "C" fn on_gap_state_change(new_state: gapRole_States_t, event: *mu
         (*event).gap.opcode
     };
 
-    #[cfg(feature = "dual-mode-wabble60-passkey-status")]
     diagnostics::gap(
         new_state as u32,
         opcode,
@@ -311,7 +302,6 @@ unsafe extern "C" fn on_gap_state_change(new_state: gapRole_States_t, event: *mu
                 "on_gap_state_change: link loss opcode=0x{:02x} reason=0x{:02x} new_state={}",
                 opcode, reason, new_state
             );
-            #[cfg(feature = "dual-mode-wabble60-passkey")]
             physical_passkey::put(physical_passkey::Signal::Finish(CURRENT_CONN_HANDLE));
             let _ = APP_CHANNEL.try_send(AppEvent::Disconnected(CURRENT_CONN_HANDLE));
             hid_dev_high_advertising();
@@ -406,7 +396,6 @@ unsafe extern "C" fn app_tmos_task(task_id: u8, events: u16) -> u16 {
         };
 
         let r = GAPRole_PeripheralStartDevice(task_id, &BOND_CB, &APP_CB);
-        #[cfg(feature = "dual-mode-wabble60-passkey-status")]
         diagnostics::start_status(r.map_or_else(|e| e.get(), |()| 0));
         println!("Start device {:?}", r);
         return events ^ START_DEVICE_EVT;
@@ -422,7 +411,6 @@ unsafe extern "C" fn app_tmos_task(task_id: u8, events: u16) -> u16 {
 }
 
 /// Ask the central for the keyboard's preferred parameters on an encrypted link.
-#[cfg(feature = "dual-mode-wabble60-fast-conn")]
 pub fn request_keyboard_interval(conn_handle: u16) {
     use crate::common::{
         DEFAULT_DESIRED_CONN_TIMEOUT, DEFAULT_DESIRED_MAX_CONN_INTERVAL,
@@ -456,7 +444,6 @@ pub fn peripheral_start(_hal_task_id: u8) {
         // C: tmos_set_event(hidDevTaskId, START_DEVICE_EVT)
         // We use tmos_start_task(..., time=0) for "run ASAP".
         let ok = tmos_start_task(app_id, START_DEVICE_EVT, 0);
-        #[cfg(feature = "dual-mode-wabble60-passkey-status")]
         if ok != 0 {
             diagnostics::reached(diagnostics::START_SCHEDULED);
         }
@@ -467,40 +454,26 @@ pub fn peripheral_start(_hal_task_id: u8) {
     }
 }
 
-#[cfg(feature = "dual-mode-wabble60-passkey")]
 #[path = "../physical_passkey.rs"]
 pub mod physical_passkey;
 
-/// WCH gapBondCBs_t.passcodeCB — Just Works: always respond with passcode 0.
+/// Request physical keyboard passkey entry from the foreground loop.
 unsafe extern "C" fn on_gap_passcode_request(
     _device_addr: *mut u8,
     conn_handle: u16,
     ui_inputs: u8,
     ui_outputs: u8,
 ) {
-    #[cfg(feature = "dual-mode-wabble60-passkey-status")]
     diagnostics::request();
-    #[cfg(feature = "dual-mode-wabble60-passkey")]
     physical_passkey::put(physical_passkey::Signal::Request {
         handle: conn_handle,
         accepts_input: ui_inputs != 0 && ui_outputs == 0,
     });
-    #[cfg(not(feature = "dual-mode-wabble60-passkey"))]
-    {
-        println!(
-            "passcodeCB: conn={} ui_in={} ui_out={} → PasscodeRsp(0)",
-            conn_handle, ui_inputs, ui_outputs
-        );
-        // status 0 = SUCCESS
-        let _ = GAPBondMgr_PasscodeRsp(conn_handle, 0, 0);
-    }
 }
 
 /// WCH gapBondCBs_t.pairStateCB — log SMP progress; BecameSecure on COMPLETE/BONDED.
 unsafe extern "C" fn on_gap_pair_state(conn_handle: u16, state: u8, status: u8) {
-    #[cfg(feature = "dual-mode-wabble60-passkey-status")]
     diagnostics::pair(state, status);
-    #[cfg(feature = "dual-mode-wabble60-passkey")]
     if state != 0 {
         physical_passkey::put(physical_passkey::Signal::Finish(conn_handle));
     }

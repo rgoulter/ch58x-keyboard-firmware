@@ -206,7 +206,6 @@ fn handle_nonstandard_setup(setup: &SetupPacket, len: &mut u8, errflag: &mut u8)
 // stalling when the interface number is out of range.
 fn handle_hid_class_request(setup: &SetupPacket, len: &mut u8, errflag: &mut u8) {
     let req_code = unsafe { *SETUP_REQ_CODE.get() };
-    #[cfg(feature = "dual-mode-wabble60-passkey-status")]
     if crate::hidkbd::diagnostics::accepts_request(setup.request_type, setup.request, setup.value, setup.index) {
         let report = crate::hidkbd::diagnostics::report();
         let len = proto::clamp_to_descriptor(setup.length, report.len() as u16);
@@ -226,7 +225,6 @@ fn handle_hid_class_request(setup: &SetupPacket, len: &mut u8, errflag: &mut u8)
             }
         }
         x if x == proto::DEF_USB_SET_REPORT => {
-            #[cfg(feature = "dual-mode-wabble60-passkey-status")]
             if setup.index == 1 {
                 *errflag = 0xff;
             }

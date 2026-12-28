@@ -28,7 +28,6 @@ impl Default for Debouncer {
 }
 
 impl Debouncer {
-    #[cfg(feature = "dual-mode-wabble60-passkey")]
     pub fn all_released(&self) -> bool {
         !self.stable.iter().any(|&pressed| pressed)
     }

@@ -6,20 +6,11 @@
 // which matches the bMaxPacketSize0 field in the device descriptor.
 pub const EP0_SIZE: u8 = 0x40;
 
-// The composite device exposes two HID interfaces,
-// with one interface for the keyboard and one for the mouse.
+// The composite device exposes the keyboard and a vendor status interface.
 pub const INTERFACE_COUNT: u8 = 2;
 
 // The highest interface index is one, since interface numbering starts at zero.
 pub const INTERFACE_MAX_INDEX: u8 = 1;
-
-// The demo presses the left mouse button, so this value carries
-// the button byte for a pressed left button in the mouse report.
-pub const DEMO_MOUSE_LEFT_CLICK: u8 = 0x01;
-
-// The demo types the letters w, c, and h in sequence, so this array holds
-// the HID keycodes for those three letters in typing order.
-pub const DEMO_KEYCODES_WCH: [u8; 3] = [0x1A, 0x06, 0x0B];
 
 // The device descriptor identifies the device class, vendor, and product,
 // and it reports the endpoint-zero packet size to the host.
@@ -34,18 +25,9 @@ pub const DEV_DESCR: [u8; 18] = [
     0x01, 0x02, 0x00, 0x01, // Manufacturer, product, serial, configurations.
 ];
 
-// The diagnostic image uses the otherwise unused mouse interface for a
-// read-only vendor-defined HID feature report.
-const SECOND_HID_SUBCLASS: u8 = if cfg!(feature = "dual-mode-wabble60-passkey-status") {
-    0
-} else {
-    1
-};
-const SECOND_HID_PROTOCOL: u8 = if cfg!(feature = "dual-mode-wabble60-passkey-status") {
-    0
-} else {
-    2
-};
+// Neither boot subclass nor boot protocol applies to the status interface.
+const SECOND_HID_SUBCLASS: u8 = 0;
+const SECOND_HID_PROTOCOL: u8 = 0;
 
 // The configuration descriptor bundles the configuration, interface, HID,
 // and endpoint descriptors that the host reads as one block.
@@ -56,7 +38,7 @@ pub const CFG_DESCR: [u8; 59] = [
     0x09, 0x21, 0x11, 0x01, 0x00, 0x01, 0x22, 0x3e, 0x00, // HID class descriptor.
     0x07, 0x05, 0x81, 0x03, 0x08, 0x00, 0x0a, // Endpoint descriptor.
     0x09, 0x04, 0x01, 0x00, 0x01, 0x03, SECOND_HID_SUBCLASS, SECOND_HID_PROTOCOL, 0x00,
-    0x09, 0x21, 0x10, 0x01, 0x00, 0x01, 0x22, MOUSE_REP_DESC.len() as u8, 0x00,
+    0x09, 0x21, 0x10, 0x01, 0x00, 0x01, 0x22, STATUS_REP_DESC.len() as u8, 0x00,
     0x07, 0x05, 0x82, 0x03, 0x04, 0x00, 0x0a, // Endpoint descriptor.
 ];
 
@@ -105,20 +87,9 @@ pub const KEY_REP_DESC: [u8; 62] = [
     0x00, 0xC0
 ];
 
-// The mouse report descriptor tells the host how to interpret
-// the four-byte mouse input reports.
-#[cfg(not(feature = "dual-mode-wabble60-passkey-status"))]
+// Read-only vendor-defined status feature report.
 #[rustfmt::skip]
-pub const MOUSE_REP_DESC: [u8; 52] = [
-    0x05, 0x01, 0x09, 0x02, 0xA1, 0x01, 0x09, 0x01, 0xA1, 0x00, 0x05, 0x09, 0x19, 0x01, 0x29,
-    0x03, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x03, 0x81, 0x02, 0x75, 0x05, 0x95, 0x01,
-    0x81, 0x01, 0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x38, 0x15, 0x81, 0x25, 0x7f, 0x75,
-    0x08, 0x95, 0x03, 0x81, 0x06, 0xC0, 0xC0
-];
-
-#[cfg(feature = "dual-mode-wabble60-passkey-status")]
-#[rustfmt::skip]
-pub const MOUSE_REP_DESC: [u8; 21] = [
+pub const STATUS_REP_DESC: [u8; 21] = [
     0x06, 0x00, 0xff, // Vendor-defined usage page.
     0x09, 0x01, 0xa1, 0x01, // Application collection.
     0x09, 0x02, // Status.
@@ -132,9 +103,9 @@ pub const MOUSE_REP_DESC: [u8; 21] = [
 // inside the configuration descriptor.
 pub const CFG_HID_KEY_OFFSET: usize = 18;
 
-// Offset 43 marks the start of the mouse HID class descriptor
+// Offset 43 marks the start of the status HID class descriptor
 // inside the configuration descriptor.
-pub const CFG_HID_MOUSE_OFFSET: usize = 43;
+pub const CFG_HID_STATUS_OFFSET: usize = 43;
 
 // Each HID class descriptor is nine bytes long,
 // as its bLength field reports.
@@ -198,26 +169,23 @@ const _: () = assert!(PROD_DESCR.len() == 12);
 const _: () = assert!(PROD_DESCR[0] == 0x0C);
 const _: () = assert!(PROD_DESCR[1] == 0x03);
 const _: () = assert!(KEY_REP_DESC.len() == 62);
-#[cfg(not(feature = "dual-mode-wabble60-passkey-status"))]
-const _: () = assert!(MOUSE_REP_DESC.len() == 52);
-#[cfg(feature = "dual-mode-wabble60-passkey-status")]
-const _: () = assert!(MOUSE_REP_DESC.len() == 21);
+const _: () = assert!(STATUS_REP_DESC.len() == 21);
 const _: () = assert!(CFG_HID_KEY_OFFSET == 18);
-const _: () = assert!(CFG_HID_MOUSE_OFFSET == 43);
+const _: () = assert!(CFG_HID_STATUS_OFFSET == 43);
 const _: () = assert!(HID_DESC_LEN == 9);
 const _: () = assert!(CFG_DESCR[CFG_HID_KEY_OFFSET] == 0x09);
 const _: () = assert!(CFG_DESCR[CFG_HID_KEY_OFFSET + 1] == 0x21);
-const _: () = assert!(CFG_DESCR[CFG_HID_MOUSE_OFFSET] == 0x09);
-const _: () = assert!(CFG_DESCR[CFG_HID_MOUSE_OFFSET + 1] == 0x21);
+const _: () = assert!(CFG_DESCR[CFG_HID_STATUS_OFFSET] == 0x09);
+const _: () = assert!(CFG_DESCR[CFG_HID_STATUS_OFFSET + 1] == 0x21);
 const _: () = assert!(
     CFG_DESCR[CFG_HID_KEY_OFFSET + 7] as u16
         | ((CFG_DESCR[CFG_HID_KEY_OFFSET + 8] as u16) << 8)
         == KEY_REP_DESC.len() as u16
 );
 const _: () = assert!(
-    CFG_DESCR[CFG_HID_MOUSE_OFFSET + 7] as u16
-        | ((CFG_DESCR[CFG_HID_MOUSE_OFFSET + 8] as u16) << 8)
-        == MOUSE_REP_DESC.len() as u16
+    CFG_DESCR[CFG_HID_STATUS_OFFSET + 7] as u16
+        | ((CFG_DESCR[CFG_HID_STATUS_OFFSET + 8] as u16) << 8)
+        == STATUS_REP_DESC.len() as u16
 );
 const _: () = assert!(OTHER_SPEED_CFG_DESCR.len() == CFG_DESCR.len());
 const _: () = assert!(OTHER_SPEED_CFG_DESCR[0] == 0x09);
@@ -225,7 +193,3 @@ const _: () = assert!(OTHER_SPEED_CFG_DESCR[1] == 0x07);
 const _: () = assert!(OTHER_SPEED_CFG_DESCR[2] == CFG_DESCR[2]);
 const _: () = assert!(OTHER_SPEED_CFG_DESCR[58] == CFG_DESCR[58]);
 const _: () = assert!(other_speed_tail_matches());
-const _: () = assert!(DEMO_MOUSE_LEFT_CLICK == 0x01);
-const _: () = assert!(DEMO_KEYCODES_WCH[0] == 0x1A);
-const _: () = assert!(DEMO_KEYCODES_WCH[1] == 0x06);
-const _: () = assert!(DEMO_KEYCODES_WCH[2] == 0x0B);

@@ -12,30 +12,21 @@ use hal::ble::gatt::{
 };
 use hal::ble::gattservapp::{GATTServApp, GATT_CLIENT_CFG_NOTIFY};
 use hal::ble::linkdb::{LinkDB, LINK_ENCRYPTED};
-use hal::gpio::{Input, Pull};
-#[cfg(feature = "dual-mode-wabble60-bench")]
-use hal::gpio::{Level, Output, OutputDrive};
+use hal::gpio::{Input, Level, Output, OutputDrive, Pull};
 use hal::println;
-#[cfg(not(feature = "dual-mode-wabble60-bench"))]
-use hal::uart::UartTx;
 use panic_halt as _;
 
 mod board;
-#[cfg(feature = "dual-mode-wabble60-fast-conn")]
 mod conn_interval;
-#[cfg(feature = "dual-mode-wabble60-keymap")]
 mod full_route;
-#[cfg(feature = "dual-mode-wabble60-keymap")]
 #[allow(dead_code, unused_imports)] // Future link-control actions are intentionally not wired yet.
 mod transport_policy;
 mod isr_cell;
-#[cfg(feature = "dual-mode-wabble60-keymap")]
 mod keymap;
 mod route;
 mod usb;
 mod usb_hw;
 mod usb_proto;
-#[cfg(feature = "dual-mode-wabble60-keymap")]
 mod wabble;
 
 #[path = "ble/battservice.rs"]
@@ -61,27 +52,14 @@ mod common {
 fn main() -> ! {
     let mut config = hal::Config::default();
     config.clock.use_pll_60mhz();
-    #[cfg(not(feature = "ble-internal-32k-bench"))]
-    config.clock.enable_lse();
     let p = hal::init(config);
-    // PA9 is a matrix row on the WABBLE-60, not a diagnostic UART pin.
-    #[cfg(not(feature = "dual-mode-wabble60-bench"))]
-    {
-        let uart = UartTx::new(p.UART1, p.PA9, Default::default()).unwrap();
-        unsafe { hal::set_default_serial(uart) };
-    }
     println!("synchronous HOGP startup milestone; BLE {}", hal::ble::lib_version());
 
     let mut config = hal::ble::Config::default();
     config.use_factory_mac_address().enable_snv(true);
-    #[cfg(not(feature = "ble-internal-32k-bench"))]
-    let (task_id, mut subscriber) = hal::ble::init(config).unwrap();
-    #[cfg(feature = "ble-internal-32k-bench")]
     let (task_id, mut subscriber) = hal::ble::init_with_internal_32k(config).unwrap();
-    #[cfg(feature = "dual-mode-wabble60-passkey-status")]
     hidkbd::diagnostics::reached(hidkbd::diagnostics::BLE_INIT);
     GAPRole::peripheral_init().unwrap();
-    #[cfg(feature = "dual-mode-wabble60-passkey-status")]
     hidkbd::diagnostics::reached(hidkbd::diagnostics::GAP_INIT);
     unsafe {
         hidkbd::common_init();
@@ -89,29 +67,7 @@ fn main() -> ! {
         hidkbdservice::hid_init();
         battservice::batt_init();
     }
-    #[cfg(feature = "dual-mode-wabble60-passkey-status")]
     hidkbd::diagnostics::reached(hidkbd::diagnostics::SERVICES);
-    // PB22 is the CoreBoard BOOT switch: input pull-up, pressed at ground.
-    #[cfg(not(feature = "dual-mode-wabble60-bench"))]
-    let sample_key = {
-        let boot = Input::new(p.PB22, Pull::Up);
-        move || boot.is_low()
-    };
-    #[cfg(all(feature = "dual-mode-wabble60-bench", not(feature = "dual-mode-wabble60-keymap")))]
-    let mut sample_key = {
-        // Physical row 2, column 1 (zero-based) is the Dvorak A/Alt key.
-        // Column-major index 7 is electrical column 0, row 7.
-        let mut column = Output::new(p.PA4, Level::Low, OutputDrive::_5mA);
-        let row = Input::new(p.PB4, Pull::Down);
-        move || {
-            column.set_high();
-            hal::delay_us(5);
-            let pressed = row.is_high();
-            column.set_low();
-            pressed
-        }
-    };
-    #[cfg(feature = "dual-mode-wabble60-keymap")]
     let mut cols = [
         Output::new(p.PA4, Level::Low, OutputDrive::_5mA).degrade(),
         Output::new(p.PA5, Level::Low, OutputDrive::_5mA).degrade(),
@@ -122,7 +78,6 @@ fn main() -> ! {
         Output::new(p.PA11, Level::Low, OutputDrive::_5mA).degrade(),
         Output::new(p.PA10, Level::Low, OutputDrive::_5mA).degrade(),
     ];
-    #[cfg(feature = "dual-mode-wabble60-keymap")]
     let rows = [
         Input::new(p.PA8, Pull::Down).degrade(),
         Input::new(p.PA9, Pull::Down).degrade(),
@@ -133,7 +88,6 @@ fn main() -> ! {
         Input::new(p.PB7, Pull::Down).degrade(),
         Input::new(p.PB4, Pull::Down).degrade(),
     ];
-    #[cfg(feature = "dual-mode-wabble60-keymap")]
     unsafe {
         keymap::keymap_init();
         keymap::keymap_set_ms_per_tick(5);
@@ -145,27 +99,16 @@ fn main() -> ! {
 
     let mut connection = None;
     let mut ble_epoch: u32 = 0;
-    #[cfg(feature = "dual-mode-wabble60-fast-conn")]
     let mut interval_update = conn_interval::IntervalUpdate::default();
     let mut last_poll = 0;
-    #[cfg(not(feature = "dual-mode-wabble60-keymap"))]
-    let mut button = route::Debounce::default();
-    #[cfg(not(feature = "dual-mode-wabble60-keymap"))]
-    let mut router = route::Router::default();
-    #[cfg(feature = "dual-mode-wabble60-keymap")]
     let mut router = full_route::Router::default();
-    #[cfg(feature = "dual-mode-wabble60-keymap")]
     let mut debouncer = wabble::Debouncer::default();
-    #[cfg(feature = "dual-mode-wabble60-keymap")]
     let mut report = keymap::KeymapReport::default();
-    #[cfg(feature = "dual-mode-wabble60-passkey")]
     let mut gate = hidkbd::physical_passkey::Gate::default();
 
-    #[cfg(feature = "dual-mode-wabble60-passkey-status")]
     let mut pumps = 0u32;
     loop {
         unsafe { TMOS_SystemProcess() };
-        #[cfg(feature = "dual-mode-wabble60-passkey-status")]
         {
             pumps = pumps.wrapping_add(1);
         }
@@ -189,16 +132,11 @@ fn main() -> ! {
         }
 
         let now = unsafe { TMOS_GetSystemClock() };
-        // One bounded input/transport step per two ticks (1.25 ms).
-        #[cfg(feature = "dual-mode-wabble60-keymap")]
         const POLL_TICKS: u32 = 8; // 5 ms at 625 µs per TMOS tick
-        #[cfg(not(feature = "dual-mode-wabble60-keymap"))]
-        const POLL_TICKS: u32 = 2;
         if now.wrapping_sub(last_poll) < POLL_TICKS {
             continue;
         }
         last_poll = now;
-        #[cfg(feature = "dual-mode-wabble60-passkey-status")]
         hidkbd::diagnostics::pumps(pumps);
         if let Some(handle) = connection {
             if !LinkDB::is_connected(handle) {
@@ -208,10 +146,7 @@ fn main() -> ! {
             }
         }
 
-        #[cfg(not(feature = "dual-mode-wabble60-keymap"))]
-        let pressed = button.sample(now, sample_key());
         let encrypted = connection.is_some_and(|handle| LinkDB::state(handle, LINK_ENCRYPTED) != 0);
-        #[cfg(feature = "dual-mode-wabble60-fast-conn")]
         if interval_update.poll(now, connection.map(|_| ble_epoch), encrypted) {
             if let Some(handle) = connection {
                 hidkbd::request_keyboard_interval(handle);
@@ -231,7 +166,6 @@ fn main() -> ! {
                 epoch: ble_epoch,
             },
         ];
-        #[cfg(feature = "dual-mode-wabble60-keymap")]
         {
             let mut raw = [false; wabble::KEYS];
             for (c, col) in cols.iter_mut().enumerate() {
@@ -244,7 +178,6 @@ fn main() -> ! {
                 }
                 col.set_low();
             }
-            #[cfg(feature = "dual-mode-wabble60-passkey")]
             {
                 use hidkbd::physical_passkey;
                 let was_suppressed = gate.suppresses_input();
@@ -284,18 +217,6 @@ fn main() -> ! {
                     router.observe(report.keyboard);
                 }
             }
-            #[cfg(not(feature = "dual-mode-wabble60-passkey"))]
-            {
-                debouncer.update(&raw, |index, pressed| unsafe {
-                    if pressed {
-                        keymap::keymap_register_input_keypress(index);
-                    } else {
-                        keymap::keymap_register_input_keyrelease(index);
-                    }
-                });
-                unsafe { keymap::keymap_tick(&mut report) };
-                router.observe(report.keyboard);
-            }
             match router.poll(now, paths) {
                 Some(full_route::Action::Send(send)) => {
                     let accepted = match send.route {
@@ -314,29 +235,9 @@ fn main() -> ! {
                 None => {}
             }
         }
-        #[cfg(not(feature = "dual-mode-wabble60-keymap"))]
-        match router.poll(now, pressed, paths) {
-            Some(route::Action::Send(send)) => {
-                let data = send.report.bytes();
-                let accepted = match send.route {
-                    route::Route::Usb => usb::try_send(send.epoch, data),
-                    route::Route::Ble => {
-                        ble_ready
-                            && send.epoch == ble_epoch
-                            && connection.is_some_and(|handle| notify_keyboard(handle, data))
-                    }
-                };
-                if accepted {
-                    router.accepted(send);
-                }
-            }
-            Some(route::Action::CancelUsb { epoch }) => usb::cancel_pending(epoch),
-            None => {}
-        }
     }
 }
 
-#[cfg(feature = "dual-mode-wabble60-passkey")]
 fn send_passkey_response(response: hidkbd::physical_passkey::Response) {
     // Send the user-entered value to the vendor API and never log the value.
     let _ = unsafe { hal::ble::ffi::GAPBondMgr_PasscodeRsp(response.handle, response.status, response.value) };

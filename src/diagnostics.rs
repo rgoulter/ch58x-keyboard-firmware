@@ -7,13 +7,11 @@ pub const BLE_INIT: u8 = 1;
 pub const GAP_INIT: u8 = 2;
 pub const SERVICES: u8 = 4;
 pub const START_SCHEDULED: u8 = 8;
-#[cfg(feature = "dual-mode-wabble60-preferred-conn")]
 pub const PREFERRED_CONFIGURED: u8 = 16;
 
 static FLAGS: AtomicU8 = AtomicU8::new(0);
 static ADV_STATUS: AtomicU8 = AtomicU8::new(0xff);
 static START_STATUS: AtomicU8 = AtomicU8::new(0xff);
-#[cfg(feature = "dual-mode-wabble60-fast-conn")]
 static INTERVAL_STATUS: AtomicU8 = AtomicU8::new(0xff);
 static GAP_RAW: AtomicU32 = AtomicU32::new(0);
 static GAP_DETAIL: AtomicU32 = AtomicU32::new(0xffff);
@@ -32,7 +30,6 @@ pub fn adv_status(status: u8) {
 pub fn start_status(status: u8) {
     START_STATUS.store(status, Relaxed);
 }
-#[cfg(feature = "dual-mode-wabble60-fast-conn")]
 pub fn interval_status(status: u8) {
     INTERVAL_STATUS.store(status, Relaxed);
 }
@@ -69,7 +66,6 @@ pub fn report() -> [u8; REPORT_SIZE] {
     out[..4].copy_from_slice(&[b'W', b'B', 1, FLAGS.load(Relaxed)]);
     out[4] = ADV_STATUS.load(Relaxed);
     out[5] = START_STATUS.load(Relaxed);
-    #[cfg(feature = "dual-mode-wabble60-fast-conn")]
     {
         out[6] = INTERVAL_STATUS.load(Relaxed);
         out[7] = 1; // Interval status is supported.
@@ -106,15 +102,11 @@ mod tests {
         let out = report();
         // assert: report encodes milestones and counts, never the passkey.
         assert_eq!(&out[..6], &[b'W', b'B', 1, 15, 0, 0]);
-        #[cfg(not(feature = "dual-mode-wabble60-fast-conn"))]
-        assert_eq!(&out[6..8], &[0, 0]);
-        #[cfg(feature = "dual-mode-wabble60-fast-conn")]
         {
             assert_eq!(&out[6..8], &[255, 1]);
             interval_status(0);
             assert_eq!(&report()[6..8], &[0, 1]);
         }
-        #[cfg(feature = "dual-mode-wabble60-preferred-conn")]
         {
             reached(PREFERRED_CONFIGURED);
             assert_eq!(report()[3], 31);

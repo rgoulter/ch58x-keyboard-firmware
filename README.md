@@ -126,9 +126,13 @@ ba0e3e06e08537a6a432cc6aa98ca639d9482a3d7883ca67d8670344841e2b25
 ```
 
 No new hardware test was performed during extraction.
-The repository's first milestone is build parity, not a claim of fresh
-production hardware qualification. The inherited bench feature names and
-warnings remain for subsequent cleanup.
+The application now builds only the tested WABBLE-60 configuration.
+The HAL still uses its internal-clock feature; the application's former
+bench-stage feature switches are removed.
+The transport-policy integration passed a USB/BLE typing smoke test on
+WABBLE-60 using the updated desktop keymap.
+Removing the application feature switches produced a byte-identical image
+to that smoke-tested candidate. This is not full hardware qualification.
 
 `just test` exercises the native Rust modules and Python status decoder.
 The checked-in GitHub Actions workflow runs this command only; it does not

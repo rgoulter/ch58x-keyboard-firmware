@@ -38,7 +38,6 @@ fn profile() -> BleProfile {
 }
 
 impl Router {
-    #[cfg(feature = "dual-mode-wabble60-passkey")]
     pub fn suppress(&mut self) {
         self.0.suppress();
     }
@@ -130,7 +129,6 @@ mod tests {
         assert_eq!(s.report, expected);
         r.accepted(s);
     }
-    #[cfg(feature = "dual-mode-wabble60-passkey")]
     #[test]
     fn suppress_discards_pending_edges_and_releases_old_report() {
         let mut r = Router::default();

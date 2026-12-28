@@ -154,7 +154,7 @@ pub fn resolve_descriptor(desc_type: u8, desc_index: u8, w_index: u16) -> Option
             }),
             1 => Some(ResolvedDescriptor {
                 data: &board::CFG_DESCR
-                    [board::CFG_HID_MOUSE_OFFSET..board::CFG_HID_MOUSE_OFFSET + board::HID_DESC_LEN],
+                    [board::CFG_HID_STATUS_OFFSET..board::CFG_HID_STATUS_OFFSET + board::HID_DESC_LEN],
                 len: board::HID_DESC_LEN as u8,
                 marks_ready: false,
             }),
@@ -167,8 +167,8 @@ pub fn resolve_descriptor(desc_type: u8, desc_index: u8, w_index: u16) -> Option
                 marks_ready: false,
             }),
             1 => Some(ResolvedDescriptor {
-                data: &board::MOUSE_REP_DESC,
-                len: board::MOUSE_REP_DESC.len() as u8,
+                data: &board::STATUS_REP_DESC,
+                len: board::STATUS_REP_DESC.len() as u8,
                 marks_ready: true,
             }),
             _ => None,
@@ -349,10 +349,10 @@ mod tests {
         let rep1 = resolve_descriptor(report, 0, 1).expect("rep1");
         // Assert: Slices match board offsets and mouse marks ready.
         assert_eq!(hid0.data, &board::CFG_DESCR[board::CFG_HID_KEY_OFFSET..board::CFG_HID_KEY_OFFSET + board::HID_DESC_LEN]);
-        assert_eq!(hid1.data, &board::CFG_DESCR[board::CFG_HID_MOUSE_OFFSET..board::CFG_HID_MOUSE_OFFSET + board::HID_DESC_LEN]);
+        assert_eq!(hid1.data, &board::CFG_DESCR[board::CFG_HID_STATUS_OFFSET..board::CFG_HID_STATUS_OFFSET + board::HID_DESC_LEN]);
         assert_eq!(hid0.len, board::HID_DESC_LEN as u8);
         assert_eq!(rep0.data, &board::KEY_REP_DESC);
-        assert_eq!(rep1.data, &board::MOUSE_REP_DESC);
+        assert_eq!(rep1.data, &board::STATUS_REP_DESC);
         assert!(!rep0.marks_ready);
         assert!(rep1.marks_ready);
     }
