@@ -1,3 +1,11 @@
+// Adapted from the WCH CH583 EVT SDK:
+//  EVT/EXAM/USB/Device/CompoundDev/src/Main.c
+// See THIRD_PARTY_NOTICES.md.
+//
+// Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
+// Attention: This software (modified or not) and binary are used for
+// microcontroller manufactured by Nanjing Qinheng Microelectronics.
+
 //! CoreBoard USBFS packet handling adapted from the tested cb25a39 demo.
 //! The mouse interface remains enumerable for descriptor compatibility, but
 //! no foreground demo or OUT-to-IN echo is present.

@@ -1,3 +1,11 @@
+// Adapted from the WCH CH583 EVT SDK:
+//  EVT/EXAM/BLE/HID_Keyboard/APP/hidkbd.c and Profile/hiddev.c
+// See THIRD_PARTY_NOTICES.md.
+//
+// Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
+// Attention: This software (modified or not) and binary are used for
+// microcontroller manufactured by Nanjing Qinheng Microelectronics.
+
 //! Shared constants for `ble-hid-keyboard` bring-up.
 //!
 //! ## Stage log summary

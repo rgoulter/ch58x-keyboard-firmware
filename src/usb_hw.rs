@@ -1,3 +1,11 @@
+// Adapted from the WCH CH583 EVT SDK:
+//  EVT/EXAM/USB/Device/CompoundDev/src/Main.c
+// See THIRD_PARTY_NOTICES.md.
+//
+// Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
+// Attention: This software (modified or not) and binary are used for
+// microcontroller manufactured by Nanjing Qinheng Microelectronics.
+
 // Register wrappers for the USB device peripheral in this example.
 // This module groups the endpoint, direction, and token types with pure helpers
 // for control and status bits, plus typed wrappers around the device registers.

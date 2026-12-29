@@ -53,11 +53,23 @@ Do not erase data flash for an ordinary firmware update,
 ## Limitations
 
 The firmware sends keyboard reports over USB and BLE.
-It does not expose mouse, consumer or custom Smart Keymap reports.
-It uses a single Bluetooth profile and does not implement explicit host selection.
+The BLE HID service advertises mouse and consumer control reports,
+ but the firmware does not send them or custom Smart Keymap reports.
+The BLE Battery Service reports a fixed 100% rather than measuring the battery charge.
+The firmware uses a single Bluetooth profile and does not implement explicit host selection.
 The USB driver does not distinguish a suspended host from a disconnected cable.
+
+### Bluetooth security
+
+The firmware requests MITM protection and stores bonds using the WCH stack.
+Bluetooth keyboard notifications require an encrypted link and a keyboard-report subscription,
+ but authenticated pairing and MITM protection have not been verified.
+There is no user-controlled pairing window,
+ and a pairing request can temporarily intercept ordinary key input even when USB is connected.
+Use the firmware with trusted hosts until these security considerations are addressed.
 
 ## License
 
-Licensed under either [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE) at your option.
-The pinned HAL includes WCH's binary BLE stack under its own terms.
+Original application code is licensed under either [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE) at your option.
+Adapted WCH SDK code and the vendor libraries supplied by the HAL retain their original notices and terms;
+ see [third-party notices](THIRD_PARTY_NOTICES.md).

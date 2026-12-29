@@ -1,3 +1,11 @@
+// Adapted from the WCH CH583 EVT SDK:
+//  EVT/EXAM/BLE/HID_Keyboard/Profile/battservice.c
+// See THIRD_PARTY_NOTICES.md.
+//
+// Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
+// Attention: This software (modified or not) and binary are used for
+// microcontroller manufactured by Nanjing Qinheng Microelectronics.
+
 //! Minimal Battery Service (0x180F) — required by many HOGP hosts.
 //!
 //! Scan response already advertises BATT_SERV_UUID; C firmware always calls
