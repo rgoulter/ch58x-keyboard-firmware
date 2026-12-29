@@ -6,13 +6,7 @@
 // Attention: This software (modified or not) and binary are used for
 // microcontroller manufactured by Nanjing Qinheng Microelectronics.
 
-//! Minimal Battery Service (0x180F) — required by many HOGP hosts.
-//!
-//! Scan response already advertises BATT_SERV_UUID; C firmware always calls
-//! `Batt_AddService()`. Missing battery service is a common reason Apple
-//! connects as keyboard then drops after GATT discovery.
-
-use core::ptr;
+//! BLE Battery Service (0x180F). Reports a fixed battery level; no ADC measurement.
 
 use ch58x_hal as hal;
 use hal::ble::ffi::ATT_BT_UUID_SIZE;
@@ -21,7 +15,7 @@ use hal::ble::gatt_uuid;
 use hal::ble::gattservapp::{gattServiceCBs_t, GATTServApp, GATT_MAX_ENCRYPT_KEY_SIZE};
 use hal::println;
 
-/// Fixed 100% for bring-up (no ADC).
+/// Fixed battery level (100%).
 static mut BATT_LEVEL: u8 = 100;
 
 static mut BATT_ATTR_TABLE: [GattAttribute; 3] = [

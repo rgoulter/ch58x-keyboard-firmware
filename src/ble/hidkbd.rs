@@ -6,23 +6,11 @@
 // Attention: This software (modified or not) and binary are used for
 // microcontroller manufactured by Nanjing Qinheng Microelectronics.
 
-//! GAP / bond init — stage 0.2: **working C firmware start sequence**.
+//! GAP advertising, bonding and application TMOS task.
 //!
-//! ## Why (from stage 0.1 UART)
-//! - TGAP set/get all Ok; ADVERT_ENABLED=1 returned Ok
-//! - Then ERROR: `opcode=0x02 status=0x07` (ADV_DATA_UPDATE + INVALID_TIMEOUT)
-//! - Plus `event ptr is null` when we enabled advertising **inside** STARTED CB
-//!
-//! ## What C does differently (and works on this board)
-//! 1. Separate TMOS **app** task (`HidDev_ProcessEvent`), not the HAL task
-//! 2. `PeripheralStartDevice` only from `START_DEVICE_EVT` after TMOS is circulating
-//! 3. `ADVERT_ENABLED=TRUE` set in init; STARTED CB does **not** call SetParameter
-//! 4. LIMITED AD flags + `TGAP_LIM_ADV_TIMEOUT` in seconds (hiddev.c)
-//!
-//! ## What this file does
-//! - Registers `app_tmos_task`, schedules StartDevice with `tmos_start_task(..., 0)`
-//! - RAM copies of AD/scan-rsp (in case stack keeps pointers)
-//! - No GAPRole_SetParameter from state-change CB for advertising
+//! Configure advertising before starting the peripheral from its own TMOS task.
+//! Enabling advertising in the STARTED callback can cause reentrant GAP events;
+//! the callback must not repeat that initialization.
 
 use core::mem::size_of_val;
 use core::ptr;
@@ -31,8 +19,7 @@ use core::sync::atomic::{AtomicU8, Ordering};
 use ch58x_hal as hal;
 use hal::ble::ffi::{
     tmos_msg_deallocate, tmos_msg_receive, tmos_start_task, GAPBondMgr_GetParameter, GAPBondMgr_SetParameter,
-    GGS_AddService, GGS_SetParameter, TMOS_ProcessEventRegister, TMOS_SystemProcess, GAPBOND_BOND_COUNT,
-    GAPBOND_PAIRING_MODE_INITIATE, GAPBOND_PAIRING_MODE_NO_PAIRING, GAPBOND_PAIRING_MODE_WAIT_FOR_REQ,
+    GGS_AddService, GGS_SetParameter, TMOS_ProcessEventRegister, GAPBOND_BOND_COUNT, GAPBOND_PAIRING_MODE_WAIT_FOR_REQ,
     GAPBOND_PAIRING_STATE_BOND_SAVED, GAPBOND_PERI_BONDING_ENABLED, GAPBOND_PERI_DEFAULT_PASSCODE,
     GAPBOND_PERI_IO_CAPABILITIES, GAPBOND_PERI_MITM_PROTECTION, GAPBOND_PERI_PAIRING_MODE, GAPROLE_ADVERTISING,
     GAPROLE_ADVERT_DATA, GAPROLE_ADVERT_ENABLED, GAPROLE_BD_ADDR, GAPROLE_CONNECTED, GAPROLE_ERROR, GAPROLE_INIT,
@@ -47,10 +34,9 @@ use hal::ble::gattservapp::{GATTServApp, GATT_ALL_SERVICES};
 use hal::println;
 
 use crate::common::{
-    AppEvent, ADVERT_DATA, APP_CHANNEL, ATT_DEVICE_NAME, BRINGUP_ENABLE_PAIRING, BRINGUP_PAIR_INITIATE,
-    HID_HIGH_ADV_INT_MAX, HID_HIGH_ADV_INT_MIN, HID_HIGH_ADV_TIMEOUT_SECS, HID_INITIAL_ADV_INT_MAX,
-    HID_INITIAL_ADV_INT_MIN, HID_INITIAL_ADV_TIMEOUT_SECS, HID_LOW_ADV_INT_MAX, HID_LOW_ADV_INT_MIN,
-    HID_LOW_ADV_TIMEOUT_SECS, SCAN_RSP_DATA, START_DEVICE_EVT,
+    AppEvent, ADVERT_DATA, APP_CHANNEL, ATT_DEVICE_NAME, HID_HIGH_ADV_INT_MAX, HID_HIGH_ADV_INT_MIN,
+    HID_HIGH_ADV_TIMEOUT_SECS, HID_INITIAL_ADV_INT_MAX, HID_INITIAL_ADV_INT_MIN, HID_INITIAL_ADV_TIMEOUT_SECS,
+    HID_LOW_ADV_INT_MAX, HID_LOW_ADV_INT_MIN, HID_LOW_ADV_TIMEOUT_SECS, SCAN_RSP_DATA, START_DEVICE_EVT,
 };
 use crate::devinfo::SYSTEM_ID;
 
@@ -82,30 +68,11 @@ fn log_bond_count(stage: &str) {
     }
 }
 
-/// C `hidDevInitialAdvertising` timing.
-pub unsafe fn hid_dev_initial_advertising() {
-    let _ = GAP_SetParamValue(TGAP_DISC_ADV_INT_MIN, HID_INITIAL_ADV_INT_MIN);
-    let _ = GAP_SetParamValue(TGAP_DISC_ADV_INT_MAX, HID_INITIAL_ADV_INT_MAX);
-    let _ = GAP_SetParamValue(TGAP_LIM_ADV_TIMEOUT, HID_INITIAL_ADV_TIMEOUT_SECS);
-    let mut on: u8 = 1;
-    let st = GAPRole_SetParameter(GAPROLE_ADVERT_ENABLED, 1, &on as *const _ as _);
-    log_status("hid_dev_initial_advertising ADVERT_ENABLED=1", st);
-    println!(
-        "TGAP initial: int={}/{} lim_to={}s readback int={}/{} lim={}",
-        HID_INITIAL_ADV_INT_MIN,
-        HID_INITIAL_ADV_INT_MAX,
-        HID_INITIAL_ADV_TIMEOUT_SECS,
-        GAP_GetParamValue(TGAP_DISC_ADV_INT_MIN),
-        GAP_GetParamValue(TGAP_DISC_ADV_INT_MAX),
-        GAP_GetParamValue(TGAP_LIM_ADV_TIMEOUT)
-    );
-}
-
 pub unsafe fn hid_dev_high_advertising() {
     let _ = GAP_SetParamValue(TGAP_DISC_ADV_INT_MIN, HID_HIGH_ADV_INT_MIN);
     let _ = GAP_SetParamValue(TGAP_DISC_ADV_INT_MAX, HID_HIGH_ADV_INT_MAX);
     let _ = GAP_SetParamValue(TGAP_LIM_ADV_TIMEOUT, HID_HIGH_ADV_TIMEOUT_SECS);
-    let mut on: u8 = 1;
+    let on: u8 = 1;
     let _ = GAPRole_SetParameter(GAPROLE_ADVERT_ENABLED, 1, &on as *const _ as _);
     println!("adv: high");
 }
@@ -114,18 +81,12 @@ pub unsafe fn hid_dev_low_advertising() {
     let _ = GAP_SetParamValue(TGAP_DISC_ADV_INT_MIN, HID_LOW_ADV_INT_MIN);
     let _ = GAP_SetParamValue(TGAP_DISC_ADV_INT_MAX, HID_LOW_ADV_INT_MAX);
     let _ = GAP_SetParamValue(TGAP_LIM_ADV_TIMEOUT, HID_LOW_ADV_TIMEOUT_SECS);
-    let mut on: u8 = 1;
+    let on: u8 = 1;
     let _ = GAPRole_SetParameter(GAPROLE_ADVERT_ENABLED, 1, &on as *const _ as _);
     println!("adv: low");
 }
 
-pub unsafe fn pump_tmos(times: u32) {
-    for _ in 0..times {
-        TMOS_SystemProcess();
-    }
-}
-
-/// GAP Role + bond + services. Mirrors C HidEmu_Init GAP pieces + HidDev service adds.
+/// Configure GAP, bonding and the GAP/GATT services.
 pub unsafe fn common_init() {
     // Copy AD into RAM (C keeps advertData in RAM/.data).
     let alen = ADVERT_DATA.len().min(31);
@@ -135,8 +96,7 @@ pub unsafe fn common_init() {
     ADVERT_RAM_LEN = alen as u16;
     SCAN_RSP_RAM_LEN = slen as u16;
 
-    // Timing before any enable (C sets these before re-enable; for first start
-    // defaults often work, but we match hidDevInitialAdvertising explicitly).
+    // Set the initial advertising interval and timeout before enabling advertising.
     let _ = GAP_SetParamValue(TGAP_DISC_ADV_INT_MIN, HID_INITIAL_ADV_INT_MIN);
     let _ = GAP_SetParamValue(TGAP_DISC_ADV_INT_MAX, HID_INITIAL_ADV_INT_MAX);
     let _ = GAP_SetParamValue(TGAP_LIM_ADV_TIMEOUT, HID_INITIAL_ADV_TIMEOUT_SECS);
@@ -149,7 +109,7 @@ pub unsafe fn common_init() {
 
     // C: ADVERT_ENABLED = TRUE before StartDevice; STARTED CB does nothing.
     {
-        let mut advert_enabled: u8 = 1;
+        let advert_enabled: u8 = 1;
         let status = GAPRole_SetParameter(GAPROLE_ADVERT_ENABLED, 1, &advert_enabled as *const _ as _);
         diagnostics::adv_status(status.map_or_else(|e| e.get(), |()| 0));
         log_status("SetParam ADVERT_ENABLED=1", status);
@@ -182,16 +142,7 @@ pub unsafe fn common_init() {
         let passkey: u32 = 0;
         let mitm: u8 = 1;
         let io_cap = hal::ble::ffi::GAPBOND_IO_CAP_KEYBOARD_ONLY;
-        let (pair_mode, bonding): (u8, u8) = if BRINGUP_ENABLE_PAIRING {
-            let mode = if BRINGUP_PAIR_INITIATE {
-                GAPBOND_PAIRING_MODE_INITIATE
-            } else {
-                GAPBOND_PAIRING_MODE_WAIT_FOR_REQ
-            };
-            (mode, 1)
-        } else {
-            (GAPBOND_PAIRING_MODE_NO_PAIRING, 0)
-        };
+        let (pair_mode, bonding) = (GAPBOND_PAIRING_MODE_WAIT_FOR_REQ, 1u8);
         let _ = GAPBondMgr_SetParameter(
             GAPBOND_PERI_DEFAULT_PASSCODE,
             size_of_val(&passkey) as _,
@@ -244,7 +195,7 @@ unsafe fn configure_preferred_connection_parameters() {
     }
 }
 
-/// State CB: **no** advertising SetParameter here (avoids re-entrancy ERROR/null event).
+/// Handle GAP state transitions and adjust advertising on connection changes.
 unsafe extern "C" fn on_gap_state_change(new_state: gapRole_States_t, event: *mut gapRoleEvent_t) {
     println!("on_gap_state_change: {}", new_state);
 
@@ -270,10 +221,8 @@ unsafe extern "C" fn on_gap_state_change(new_state: gapRole_States_t, event: *mu
             if !event.is_null() && opcode == GAP_LINK_ESTABLISHED_EVENT {
                 CURRENT_CONN_HANDLE = (*event).linkCmpl.connectionHandle;
                 println!("on_gap_state_change: connected.. !! handle={}", CURRENT_CONN_HANDLE);
-                // C disables advertising while connected — defer to mainloop to
-                // avoid SetParameter in CB? C does it in CB successfully; keep
-                // C behaviour but use stack var.
-                let mut off: u8 = 0;
+                // Disable advertising while connected.
+                let off: u8 = 0;
                 let _ = GAPRole_SetParameter(GAPROLE_ADVERT_ENABLED, 1, &off as *const _ as _);
                 let _ = APP_CHANNEL.try_send(AppEvent::Connected(CURRENT_CONN_HANDLE));
             } else {
@@ -302,7 +251,7 @@ unsafe extern "C" fn on_gap_state_change(new_state: gapRole_States_t, event: *mu
             hid_dev_low_advertising();
         }
         GAPROLE_STARTED => {
-            // C: "nothing to do for now!" — advertising already enabled in init.
+            // Advertising was already enabled during initialization.
             println!("on_gap_state_change: initialized.. (no SetParameter here)");
             log_bond_count("startup");
             let mut system_id = [0u8; 8];
@@ -344,10 +293,7 @@ unsafe extern "C" fn on_gap_state_change(new_state: gapRole_States_t, event: *mu
     LAST_STATE = new_state;
 }
 
-/// Dedicated app TMOS task (C `HidDev_ProcessEvent`).
-///
-/// Rationale: stage 0/0.1 passed **HAL** task id (reg-calibration) to
-/// `PeripheralStartDevice`. C always uses a separate app task id.
+/// Peripheral application TMOS task, separate from the HAL calibration task.
 unsafe extern "C" fn app_tmos_task(task_id: u8, events: u16) -> u16 {
     if events & SYS_EVENT_MSG != 0 {
         // Drain messages. State CBs already ran; we only free the msg like C.
@@ -356,7 +302,6 @@ unsafe extern "C" fn app_tmos_task(task_id: u8, events: u16) -> u16 {
             if msg.is_null() {
                 break;
             }
-            // Optional: could publish to embassy channel; deallocate for now.
             let _ = tmos_msg_deallocate(msg);
         }
         return events ^ SYS_EVENT_MSG;
@@ -368,7 +313,7 @@ unsafe extern "C" fn app_tmos_task(task_id: u8, events: u16) -> u16 {
             task_id
         );
 
-        // Stage 3: passcode + pairState required for SMP; stage 2 had None/None.
+        // Receive passkey requests and pairing progress from the stack.
         static BOND_CB: gapBondCBs_t = gapBondCBs_t {
             passcodeCB: Some(on_gap_passcode_request),
             pairStateCB: Some(on_gap_pair_state),
@@ -412,8 +357,7 @@ pub fn request_keyboard_interval(conn_handle: u16) {
     diagnostics::interval_status(result.map_or_else(|err| err.get(), |()| 0));
 }
 
-/// Register app task and schedule StartDevice (C HidDev_Init end).
-/// Call after common_init + TMOS is being pumped.
+/// Register the application task and schedule peripheral startup on the TMOS loop.
 pub fn peripheral_start(_hal_task_id: u8) {
     unsafe {
         let app_id = TMOS_ProcessEventRegister(Some(app_tmos_task));

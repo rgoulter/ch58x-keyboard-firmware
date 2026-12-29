@@ -6,9 +6,7 @@
 // Attention: This software (modified or not) and binary are used for
 // microcontroller manufactured by Nanjing Qinheng Microelectronics.
 
-//! CoreBoard USBFS packet handling adapted from the tested cb25a39 demo.
-//! The mouse interface remains enumerable for descriptor compatibility, but
-//! no foreground demo or OUT-to-IN echo is present.
+//! USBFS packet handling for the keyboard and diagnostic HID interfaces.
 
 use core::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering};
 
@@ -204,7 +202,7 @@ fn handle_setup_token() {
 // on one path and HID class requests on the other.
 fn handle_nonstandard_setup(setup: &SetupPacket, len: &mut u8, errflag: &mut u8) {
     if (setup.request_type & proto::USB_REQ_TYP_VENDOR) != 0 {
-        // Manufacturer requests need no action in this demo.
+        // Vendor requests are not implemented.
     } else if (setup.request_type & proto::USB_REQ_TYP_CLASS) != 0 {
         handle_hid_class_request(setup, len, errflag);
     }
@@ -453,9 +451,9 @@ fn handle_bus_reset() {
 // then the suspend flag is cleared.
 fn handle_bus_suspend() {
     if hw::bus_suspended() {
-        // A suspended bus needs no further action in this demo.
+        // Acknowledge suspension without additional action.
     } else {
-        // A resumed bus needs no further action in this demo.
+        // Acknowledge resumption without additional action.
     }
     hw::clear_suspend_flag();
 }

@@ -6,13 +6,11 @@
 // Attention: This software (modified or not) and binary are used for
 // microcontroller manufactured by Nanjing Qinheng Microelectronics.
 
-//! HID service (HOGP-minimal input-report path).
-//! Port of Profile/hidkbdservice.c + bits of hiddev.c CBs.
+//! BLE HID service with keyboard, mouse and consumer control report descriptors.
 //!
-//! Three input reports like C: keyboard (Report ID 1), mouse (ID 2),
-//! consumer control (ID 3); each Report + CCCD + Report Reference.
-//! + Protocol Mode + HID Information + Control Point.
-//! Permissions match C (`GATT_PERMIT_ENCRYPT_*` where C uses them).
+//! Only keyboard notifications are sent by the firmware.
+//! The service exposes encrypted read/write permissions for HID report values
+//! and permits reading CCCDs without encryption.
 
 use core::{ptr, slice};
 
@@ -20,8 +18,7 @@ use ch58x_hal as hal;
 use hal::ble::ffi::{ATT_BT_UUID_SIZE, INVALID_CONNHANDLE};
 use hal::ble::gatt::{
     GattAttrType, GattAttribute, ATT_ERR_ATTR_NOT_FOUND, GATT_CFG_NO_OPERATION, GATT_PERMIT_ENCRYPT_READ,
-    GATT_PERMIT_ENCRYPT_WRITE, GATT_PERMIT_READ, GATT_PERMIT_WRITE, GATT_PROP_NOTIFY, GATT_PROP_READ,
-    GATT_PROP_WRITE_NO_RSP,
+    GATT_PERMIT_ENCRYPT_WRITE, GATT_PERMIT_READ, GATT_PROP_NOTIFY, GATT_PROP_READ, GATT_PROP_WRITE_NO_RSP,
 };
 use hal::ble::gatt_uuid;
 use hal::ble::gatt_uuid::{
@@ -34,31 +31,12 @@ use hal::ble::gattservapp::{
 use hal::println;
 
 use crate::common::{
-    hi_u16, lo_u16, AppEvent, APP_CHANNEL, BRINGUP_PLAIN_HID_PERMS, HID_REPORT_TYPE_INPUT, HID_RPT_ID_CONSUMER_IN,
-    HID_RPT_ID_KEY_IN, HID_RPT_ID_MOUSE_IN,
+    hi_u16, lo_u16, AppEvent, APP_CHANNEL, HID_REPORT_TYPE_INPUT, HID_RPT_ID_CONSUMER_IN, HID_RPT_ID_KEY_IN,
+    HID_RPT_ID_MOUSE_IN,
 };
 
-// Permission helpers: plain for bring-up, ENCRYPT like C for production.
-const fn hid_read_perm() -> u8 {
-    if BRINGUP_PLAIN_HID_PERMS {
-        GATT_PERMIT_READ
-    } else {
-        GATT_PERMIT_ENCRYPT_READ
-    }
-}
-const fn hid_write_perm() -> u8 {
-    if BRINGUP_PLAIN_HID_PERMS {
-        GATT_PERMIT_WRITE
-    } else {
-        GATT_PERMIT_ENCRYPT_WRITE
-    }
-}
-const fn hid_read_write_perm() -> u8 {
-    hid_read_perm() | hid_write_perm()
-}
-const fn hid_cccd_perm() -> u8 {
-    GATT_PERMIT_READ | hid_write_perm()
-}
+const HID_READ_WRITE_PERMISSIONS: u8 = GATT_PERMIT_ENCRYPT_READ | GATT_PERMIT_ENCRYPT_WRITE;
+const HID_CCCD_PERMISSIONS: u8 = GATT_PERMIT_READ | GATT_PERMIT_ENCRYPT_WRITE;
 
 // ported HID_FLAGS_REMOTE_WAKE, HID_FLAGS_NORMALLY_CONNECTABLE in hiddev.h
 const HID_KBD_FLAGS_REMOTE_WAKE: u8 = 0x01;
@@ -298,7 +276,7 @@ pub static mut HID_ATTR_TABLE: [GattAttribute; 21] = [
             len: ATT_BT_UUID_SIZE,
             uuid: &HID_REPORT_MAP_UUID as *const _ as _,
         },
-        permissions: hid_read_perm(),
+        permissions: GATT_PERMIT_ENCRYPT_READ,
         handle: 0,
         value: HID_REPORT_MAP.as_ptr(),
     },
@@ -315,14 +293,14 @@ pub static mut HID_ATTR_TABLE: [GattAttribute; 21] = [
             len: ATT_BT_UUID_SIZE,
             uuid: &HID_REPORT_UUID as *const _ as _,
         },
-        permissions: hid_read_perm(),
+        permissions: GATT_PERMIT_ENCRYPT_READ,
         handle: 0,
         value: ptr::null(),
     },
     // 5: HID Report CCCD
     GattAttribute {
         type_: GattAttrType::CLIENT_CHAR_CFG,
-        permissions: hid_cccd_perm(),
+        permissions: HID_CCCD_PERMISSIONS,
         handle: 0,
         value: unsafe { HID_REPORT_CLIENT_CHARCFG.as_ptr() as _ },
     },
@@ -349,14 +327,14 @@ pub static mut HID_ATTR_TABLE: [GattAttribute; 21] = [
             len: ATT_BT_UUID_SIZE,
             uuid: &HID_REPORT_UUID as *const _ as _,
         },
-        permissions: hid_read_perm(),
+        permissions: GATT_PERMIT_ENCRYPT_READ,
         handle: 0,
         value: ptr::null(),
     },
     // 9: HID Report CCCD (mouse input)
     GattAttribute {
         type_: GattAttrType::CLIENT_CHAR_CFG,
-        permissions: hid_cccd_perm(),
+        permissions: HID_CCCD_PERMISSIONS,
         handle: 0,
         value: unsafe { HID_REPORT_MOUSE_CLIENT_CHARCFG.as_ptr() as _ },
     },
@@ -383,14 +361,14 @@ pub static mut HID_ATTR_TABLE: [GattAttribute; 21] = [
             len: ATT_BT_UUID_SIZE,
             uuid: &HID_REPORT_UUID as *const _ as _,
         },
-        permissions: hid_read_perm(),
+        permissions: GATT_PERMIT_ENCRYPT_READ,
         handle: 0,
         value: ptr::null(),
     },
     // 13: HID Report CCCD (consumer input)
     GattAttribute {
         type_: GattAttrType::CLIENT_CHAR_CFG,
-        permissions: hid_cccd_perm(),
+        permissions: HID_CCCD_PERMISSIONS,
         handle: 0,
         value: unsafe { HID_REPORT_CONSUMER_CLIENT_CHARCFG.as_ptr() as _ },
     },
@@ -417,7 +395,7 @@ pub static mut HID_ATTR_TABLE: [GattAttribute; 21] = [
             len: ATT_BT_UUID_SIZE,
             uuid: &HID_PROTO_MODE_UUID as *const _ as _,
         },
-        permissions: hid_read_write_perm(),
+        permissions: HID_READ_WRITE_PERMISSIONS,
         handle: 0,
         value: unsafe { &HID_PROTOCOL_MODE as *const _ as _ },
     },
@@ -434,7 +412,7 @@ pub static mut HID_ATTR_TABLE: [GattAttribute; 21] = [
             len: ATT_BT_UUID_SIZE,
             uuid: &HID_INFO_UUID as *const _ as _,
         },
-        permissions: hid_read_perm(),
+        permissions: GATT_PERMIT_ENCRYPT_READ,
         handle: 0,
         value: HID_INFO.as_ptr(),
     },
@@ -451,7 +429,7 @@ pub static mut HID_ATTR_TABLE: [GattAttribute; 21] = [
             len: ATT_BT_UUID_SIZE,
             uuid: &HID_CTRL_PT_UUID as *const _ as _,
         },
-        permissions: hid_write_perm(),
+        permissions: GATT_PERMIT_ENCRYPT_WRITE,
         handle: 0,
         value: ptr::null(),
     },
@@ -565,7 +543,7 @@ pub unsafe fn hid_init() {
                 }
             }
             HID_CTRL_PT_UUID => {
-                // Accept suspend/exit-suspend bytes; app ignores for now.
+                // Accept suspend and exit-suspend; the application does not act on them.
             }
             _ => {
                 return ATT_ERR_ATTR_NOT_FOUND;
@@ -584,8 +562,5 @@ pub unsafe fn hid_init() {
     GATTServApp::init_char_cfg(INVALID_CONNHANDLE, HID_REPORT_CONSUMER_CLIENT_CHARCFG.as_mut_ptr());
     GATTServApp::register_service(&mut HID_ATTR_TABLE[..], GATT_MAX_ENCRYPT_KEY_SIZE, &HID_SERVICE_CB).unwrap();
     HID_REPORT_VALUE_HANDLE = HID_ATTR_TABLE[HID_REPORT_VALUE_IDX].handle;
-    println!(
-        "hid_init: HID report value handle = {} plain_perms={}",
-        HID_REPORT_VALUE_HANDLE, BRINGUP_PLAIN_HID_PERMS as u8
-    );
+    println!("hid_init: HID report value handle = {}", HID_REPORT_VALUE_HANDLE);
 }

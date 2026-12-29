@@ -6,7 +6,7 @@
 // Attention: This software (modified or not) and binary are used for
 // microcontroller manufactured by Nanjing Qinheng Microelectronics.
 
-// USB setup parsing and descriptor streaming for this example.
+// USB setup parsing and descriptor streaming.
 // Resolution covers the device, configuration, HID, report, string, qualifier,
 // and other-speed descriptors, while the HID state holds the idle and protocol values
 // for each interface.

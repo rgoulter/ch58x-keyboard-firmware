@@ -6,7 +6,7 @@
 // Attention: This software (modified or not) and binary are used for
 // microcontroller manufactured by Nanjing Qinheng Microelectronics.
 
-// Register wrappers for the USB device peripheral in this example.
+// Register wrappers for the USB device peripheral.
 // This module groups the endpoint, direction, and token types with pure helpers
 // for control and status bits, plus typed wrappers around the device registers.
 
@@ -828,7 +828,7 @@ const _: () = assert!(RB_UIS_TOKEN1 == 0x20);
 const _: () = assert!(RB_UIS_TOKEN0 == 0x10);
 const _: () = assert!(UIS_TOKEN_SETUP == 0x30);
 
-// The C example defines DevWakeup without calling it, so the firmware keeps remote wakeup without invoking it.
+// The application does not invoke remote wakeup.
 #[cfg(not(test))]
 const _: fn() = remote_wakeup;
 

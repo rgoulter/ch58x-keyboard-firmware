@@ -39,14 +39,7 @@ mod hidkbd;
 mod hidkbdservice;
 
 #[path = "ble/common.rs"]
-mod inherited_common;
-mod common {
-    pub use super::inherited_common::*;
-
-    // The original bring-up example deliberately uses plain permissions.
-    // This reference keeps the encrypted permissions in the existing service.
-    pub const BRINGUP_PLAIN_HID_PERMS: bool = false;
-}
+mod common;
 
 #[qingke_rt::entry]
 fn main() -> ! {

@@ -6,9 +6,7 @@
 // Attention: This software (modified or not) and binary are used for
 // microcontroller manufactured by Nanjing Qinheng Microelectronics.
 
-// USB descriptors and board constants for this example.
-// The descriptor bytes follow the layouts used by the WCH EVT C source,
-// so the host sees the same device, configuration, and HID report data.
+// USB descriptors for the keyboard and vendor status interfaces.
 
 // Endpoint zero can carry at most 64 bytes per packet,
 // which matches the bMaxPacketSize0 field in the device descriptor.

@@ -6,8 +6,7 @@
 // Attention: This software (modified or not) and binary are used for
 // microcontroller manufactured by Nanjing Qinheng Microelectronics.
 
-//! Device Information service (port of devinfoservice.c)
-//! Adapted for the Rust BLE HID keyboard example.
+//! BLE Device Information service.
 
 use core::{ptr, slice};
 
@@ -19,13 +18,6 @@ use hal::ble::gatt_uuid::{MANUFACTURER_NAME_UUID, MODEL_NUMBER_UUID, PNP_ID_UUID
 use hal::ble::gattservapp::{gattServiceCBs_t, GATTServApp, GATT_MAX_ENCRYPT_KEY_SIZE};
 
 use crate::common::{hi_u16, lo_u16};
-
-// ported from attDeviceName[GAP_DEVICE_NAME_LEN] in hidkbd.c
-// GAP GATT Attributes
-// len = 21 GAP_DEVICE_NAME_LEN
-// max_len = 248
-// NOTE: this is used by common_init too, so also pub here or keep in common? we'll pub use or duplicate for now.
-pub static ATT_DEVICE_NAME: &[u8] = b"HID Keyboard";
 
 // devInfoMfrName, devInfoModelNumber, devInfoPnpId in devinfoservice.c
 pub static DEVINFO_MANUFACTURER_NAME: &[u8] = b"WCH-BLE";
@@ -143,7 +135,7 @@ pub unsafe fn devinfo_init() {
             value: *mut u8,
             plen: *mut u16,
             _offset: u16,
-            max_len: u16,
+            _max_len: u16,
             _method: u8,
         ) -> u8 {
             let raw_uuid = slice::from_raw_parts((*attr).type_.uuid, 2);
@@ -180,8 +172,6 @@ pub unsafe fn devinfo_init() {
             pfnWriteAttrCB: None,
             pfnAuthorizeAttrCB: None,
         };
-        // DevInfo_AddService(); // Device Information Service
-        // might fail, must check
         GATTServApp::register_service(
             &mut DEVICE_INFO_TABLE[..],
             GATT_MAX_ENCRYPT_KEY_SIZE,
