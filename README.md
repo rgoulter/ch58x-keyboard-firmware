@@ -5,137 +5,59 @@ It uses Smart Keymap for key behavior, a local pinned CH58x HAL,
 and WCH's V2.10 BLE stack.
 This repository contains the firmware application, not a copy of the HAL or SDK.
 
-## Build and test
+## Build
 
-Install the Rust toolchain specified in `rust-toolchain.toml`
-(including its target and LLVM tools), just, Python 3, Git and Nickel 1.16.0.
-
-Prepare the HAL from a checkout containing revision
-`73633ddfae314e130842968a9610e7aca6ba7840`.
-Generate the Smart Keymap static library from revision
-`cb2f834b5494dce978b28b0d17ba7382347022da` of Smart Keymap.
-Both source checkouts must be clean at their pinned revisions.
-
-Prepare the local input files once, using authorized source checkouts
-and a Nickel keymap.
-The source locations are not part of the firmware configuration:
+Initialize the submodules and enter the development environment with [devenv](https://devenv.sh/).
 
 ```sh
-just prepare-hal /path/to/ch58x-hal
-just keymap /path/to/smart-keymap /path/to/keymap.ncl
-just build --offline
-just test
+git submodule update --init
+devenv shell
+just build
 ```
 
-The build uses `deps/ch58x-hal` and
-`target/keymap-lib/libsmart_keymap.a` within the checkout.
-These prepared inputs are ignored by Git.
-To supply a different generated keymap archive directory,
-set `SMART_KEYMAP_LIB_DIR`.
+The build defaults to the WABBLE-60 (CH582F) and the `ortho-5x12` keymap
+ from [smart-keyboard-config](https://github.com/rgoulter/smart-keyboard-config).
+Use `just build KEYMAP_FILE` to select a different 60-key Nickel keymap,
+ or set `SMART_KEYMAP_CUSTOM_KEYMAP` to its path.
+The build produces an ELF, binary and SHA-256 checksum under `target/flash/`.
 
-Omit `--offline` when Cargo's cache has not been populated.
-The output is `target/flash/wabble60.bin`, with the ELF alongside it.
-Building and testing do not flash a device.
-
-The board pin mapping is in `src/board.rs`, the matrix configuration
-and debounce in `src/wabble.rs`.
-The baseline uses the WABBLE-60 board configuration from
-`smart-keyboard-config/keyboards/wabble-60.ncl` and the ortho 5x12 keymap.
-The raw keymap archive can also be supplied using `SMART_KEYMAP_LIB_DIR`.
-
-## External binary inputs
-
-The source and binary dependencies are pinned separately from the application:
-
-| Input | SHA-256 |
-| --- | --- |
-| WCH V2.10 BLE archive in the pinned HAL | `c9831ca3f2ae8c900f17b8065c6285a03016d371580874aa039ce7f38edac816` |
-| Reference Smart Keymap static archive | `6be6438d971ed966820453d76c299ab96a355ad6c50d687dce574a9999be011b` |
-| Reference Nickel board config | `0e7eaa3fdd423ecdfc03faf3e885b6cc866d4edb0c076b741c9d12d649c4d684` |
-| Reference Nickel keymap | `ae39d80d32ed009aabc3e3e978ff5bcee3728b4e6b89c2f4d0b1688960fb53dd` |
-
-The HAL's Rust internal-oscillator calibration replaces the previous
-SDK calibration archive. It still uses the WCH BLE binary library
-under its own terms; nothing here grants additional redistribution rights.
-The first Rust calibration candidate requires hardware validation.
+Run `just check` to format-check, test and cross-build the firmware.
+For offline builds, local HAL development and prebuilt keymap libraries,
+ see the [development notes](docs/development.md).
 
 ## Operation
 
-USB takes priority when connected; unplugging USB permits BLE keyboard reports
-over an encrypted, subscribed link.
-To pair when the host displays a passkey, enter its six digits on the physical
-number row, including leading zeroes. Backspace edits the entry, Escape cancels,
-and Enter submits it.
-The passkey has a 20-second timeout; passkey input is suppressed from ordinary
-keyboard reports.
+USB has priority when it can send keyboard reports.
+Unplug USB to use a paired Bluetooth host.
 
-The firmware advertises preferred BLE connection parameters (10 ms interval,
-zero peripheral latency and 5 s supervision timeout).
-If needed, it requests the parameters after the encrypted connection settles,
-rather than interrupting pairing with an immediate connection update.
+When the Bluetooth host displays a passkey,
+ enter its six digits on the physical number row, including leading zeroes.
+Backspace edits the entry, Escape cancels, and Enter submits it.
+The passkey expires after 20 seconds;
+ these keys are not included in ordinary keyboard reports during entry.
 
-On Linux, `just status` reads the vendor USB HID feature report.
-It needs read access to the matching hidraw device; it does not send keys or
-display passkeys.
+The [USB diagnostic interface](docs/usb-diagnostics.md) reports BLE connection and pairing status.
 
-## Transport policy
+## Flash
 
-`src/transport_policy/` contains the hardware-independent policy for choosing
-and handing off report destinations. The live WABBLE-60 adapter
-(`src/full_route.rs`) supplies the existing driver's readiness and epoch
-observations and uses only report routing and USB cancellation actions.
+Enter the board's ROM bootloader and flash the binary using [wchisp](https://github.com/ch32-rs/wchisp).
 
-The adapter retains the tested USB-first fallback to BLE when USB cannot send.
-The driver does not distinguish a suspended host from an unplugged cable;
-holding USB through suspend requires a reliable board-specific observation.
-The policy models pinned outputs, BLE profiles, pairing windows and a dongle,
-but the firmware does not implement these controls yet. Existing physical
-passkey entry, BLE connection handling and advertising remain unchanged.
-The policy's host tests exercise these modeled states separately from the
-hardware integration.
-
-## Flashing
-
-To flash manually on a machine with WABBLE-60 connected in ISP mode,
-from the firmware repository:
-
-```fish
-set image (realpath target/flash/wabble60.bin)
-direnv exec "$HOME/github/rgoulter/smart-keyboard-config" just wch-flash "$image"
+```sh
+wchisp flash target/flash/wabble60.bin
 ```
 
-Verify the correct board and image before running this command.
-Do not erase the board just to update firmware; erasing data flash can remove
-pairing state.
+Verify the firmware is for the connected board.
+Do not erase data flash for an ordinary firmware update,
+ as that can remove pairing state.
 
-## Baseline and CI
+## Limitations
 
-The starting application is extracted from the hardware-tested
-`1c300ff7c3069f5d170a430a37133cb5537cc196` checkpoint of
-`ch58x-hal--dual-wabble60-passkey-status`.
-It preserves physical passkey entry, USB diagnostics and the delayed connection
-parameter request. The earlier `98b6228` discovery failure is not the baseline.
+The firmware sends keyboard reports over USB and BLE.
+It does not expose mouse, consumer or custom Smart Keymap reports.
+It uses a single Bluetooth profile and does not implement explicit host selection.
+The USB driver does not distinguish a suspended host from a disconnected cable.
 
-On the M4 development machine, the regenerated keymap archive matched the
-reference byte for byte, and the standalone app produced exactly the same
-193,976-byte firmware image as the hardware-tested checkpoint:
+## License
 
-```
-ba0e3e06e08537a6a432cc6aa98ca639d9482a3d7883ca67d8670344841e2b25
-```
-
-No new hardware test was performed during extraction.
-The application now builds only the tested WABBLE-60 configuration.
-The HAL still uses its internal-clock feature; the application's former
-bench-stage feature switches are removed.
-The transport-policy integration passed a USB/BLE typing smoke test on
-WABBLE-60 using the updated desktop keymap.
-Removing the application feature switches produced a byte-identical image
-to that smoke-tested candidate. This is not full hardware qualification.
-
-`just test` exercises the native Rust modules and Python status decoder.
-The checked-in GitHub Actions workflow runs this command only; it does not
-cross-build. The cross-build can be added to CI when runners have authorized
-access to the pinned HAL and the pinned Smart Keymap
-source and Nickel keymap. Use the same `just prepare-hal`, `just keymap`,
-and `just build` commands rather than substituting a dummy keymap or BLE stack.
+Licensed under either [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE) at your option.
+The pinned HAL includes WCH's binary BLE stack under its own terms.
