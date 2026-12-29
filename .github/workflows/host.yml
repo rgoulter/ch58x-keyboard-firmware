@@ -1,15 +1,27 @@
-name: Host tests
+name: Firmware
 on:
   push:
   pull_request:
   workflow_dispatch:
+permissions:
+  contents: read
+
 jobs:
-  test:
-    runs-on: ubuntu-latest
+  check:
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just@1.59.0
+      - name: Install Nickel
+        run: |
+          curl --fail --location --output nickel https://github.com/tweag/nickel/releases/download/1.17.0/nickel-x86_64-linux
+          sudo install nickel /usr/local/bin/nickel
+          nickel --version
       - name: Install pinned Rust toolchain
-        run: rustup toolchain install nightly-2026-08-09 --profile minimal
-      - name: Install just
-        uses: taiki-e/install-action@just
-      - run: just test
+        run: rustup show
+      - name: Check firmware
+        run: just check

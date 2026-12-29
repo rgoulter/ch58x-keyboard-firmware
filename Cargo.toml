@@ -6,8 +6,7 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [dependencies]
-# Prepared from the verified local HAL checkpoint by tools/prepare-hal.sh.
-ch58x-hal = { path = "deps/ch58x-hal", version = "=0.0.2", features = ["ble-internal-32k-bench"] }
+ch58x-hal = { git = "https://github.com/rgoulter/ch32-rs--ch58x-hal.git", rev = "ab5761169563ececc5eb4e7d4a7ae522d7caed4f", features = ["ble-internal-32k-bench"] }
 critical-section = "=1.2.0"
 qingke = { version = "=0.1.12", features = ["critical-section-impl"] }
 qingke-rt = { version = "=0.1.12", features = ["highcode"] }

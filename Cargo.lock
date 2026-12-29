@@ -33,6 +33,7 @@ dependencies = [
 [[package]]
 name = "ch58x-hal"
 version = "0.0.2"
+source = "git+https://github.com/rgoulter/ch32-rs--ch58x-hal.git?rev=ab5761169563ececc5eb4e7d4a7ae522d7caed4f#ab5761169563ececc5eb4e7d4a7ae522d7caed4f"
 dependencies = [
  "ch58x",
  "critical-section",

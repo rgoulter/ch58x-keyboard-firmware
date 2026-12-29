@@ -2,3 +2,6 @@
 /deps/
 /inputs/
 __pycache__/
+
+/.devenv/
+/.devenv.flake.nix

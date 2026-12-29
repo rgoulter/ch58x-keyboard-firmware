@@ -1,23 +1,22 @@
 #!/bin/sh
-# Build a firmware image; never flash the board.
+# Cross-build a firmware image.
 set -eu
 cd "$(dirname "$0")/.."
-sh tools/check-hal.sh
-# The generated keymap archive is local to the checkout unless overridden.
-export SMART_KEYMAP_LIB_DIR="${SMART_KEYMAP_LIB_DIR:-$PWD/target/keymap-lib}"
-if [ ! -f "$SMART_KEYMAP_LIB_DIR/libsmart_keymap.a" ]; then
-    echo "Prepare Smart Keymap first: just keymap /path/to/smart-keymap /path/to/keymap.ncl" >&2
+library_directory="${1:?provide the Smart Keymap archive directory}"
+name="${2:?provide the image name}"
+if [ ! -f "$library_directory/libsmart_keymap.a" ]; then
+    printf 'No Smart Keymap library in %s\n' "$library_directory" >&2
     exit 1
 fi
-case "$(rustc -V)" in
-    *771916f90*) ;;
-    *) echo "Use the pinned nightly-2026-08-09 toolchain." >&2; exit 1 ;;
-esac
-cargo build --release --locked --bin dual-mode-keyboard -j1 "$@"
+SMART_KEYMAP_LIB_DIR=$(realpath "$library_directory")
+export SMART_KEYMAP_LIB_DIR
+
+cargo build --release --locked --bin dual-mode-keyboard -j1
 target=riscv32imac-unknown-none-elf
 host=$(rustc -Vv | sed -n 's/^host: //p')
 llvm_objcopy="$(rustc --print sysroot)/lib/rustlib/$host/bin/llvm-objcopy"
 mkdir -p target/flash
-cp "target/$target/release/dual-mode-keyboard" target/flash/wabble60.elf
-"$llvm_objcopy" -O binary target/flash/wabble60.elf target/flash/wabble60.bin
-shasum -a 256 target/flash/wabble60.bin
+cp "target/$target/release/dual-mode-keyboard" "target/flash/$name.elf"
+"$llvm_objcopy" -O binary "target/flash/$name.elf" "target/flash/$name.bin"
+cd target/flash
+sha256sum "$name.bin" | tee "$name.bin.sha256"
