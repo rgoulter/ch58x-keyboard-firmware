@@ -4,7 +4,6 @@
 
 #[cfg(not(test))]
 use ch58x_hal as hal;
-
 #[cfg(not(test))]
 use hal::peripherals;
 
@@ -204,7 +203,9 @@ pub enum IntEvent {
 #[cfg(not(test))]
 pub fn device_init(ep0_dma: u16, ep1_dma: u16, ep2_dma: u16, ep3_dma: u16) {
     let usb = unsafe { peripherals::USB::steal() };
-    unsafe { usb.ctrl().write_with_zero(|w| w.bits(0x00)); }
+    unsafe {
+        usb.ctrl().write_with_zero(|w| w.bits(0x00));
+    }
     unsafe {
         usb.uep4_1_mod().write_with_zero(|w| {
             w.uep4_rx_en().set_bit();
@@ -221,8 +222,12 @@ pub fn device_init(ep0_dma: u16, ep1_dma: u16, ep2_dma: u16, ep3_dma: u16) {
             w.uep3_tx_en__rb_uh_ep_tx_en().set_bit()
         });
     }
-    unsafe { usb.uep0_dma().write_with_zero(|w| w.uep0_dma().bits(ep0_dma)); }
-    unsafe { usb.uep1_dma().write_with_zero(|w| w.uep1_dma().bits(ep1_dma)); }
+    unsafe {
+        usb.uep0_dma().write_with_zero(|w| w.uep0_dma().bits(ep0_dma));
+    }
+    unsafe {
+        usb.uep1_dma().write_with_zero(|w| w.uep1_dma().bits(ep1_dma));
+    }
     unsafe {
         usb.uep2_dma__r16_uh_rx_dma()
             .write_with_zero(|w| w.uep2_dma().bits(ep2_dma));
@@ -232,9 +237,8 @@ pub fn device_init(ep0_dma: u16, ep1_dma: u16, ep2_dma: u16, ep3_dma: u16) {
             .write_with_zero(|w| w.uep3_dma().bits(ep3_dma));
     }
     unsafe {
-        usb.uep0_ctrl().write_with_zero(|w| {
-            w.bits(UEP_R_RES_ACK | UEP_T_RES_NAK)
-        });
+        usb.uep0_ctrl()
+            .write_with_zero(|w| w.bits(UEP_R_RES_ACK | UEP_T_RES_NAK));
     }
     unsafe {
         usb.uep1_ctrl__r8_uh_setup().write_with_zero(|w| {
@@ -255,11 +259,12 @@ pub fn device_init(ep0_dma: u16, ep1_dma: u16, ep2_dma: u16, ep3_dma: u16) {
         });
     }
     unsafe {
-        usb.uep4_ctrl().write_with_zero(|w| {
-            w.bits(UEP_R_RES_ACK | UEP_T_RES_NAK)
-        });
+        usb.uep4_ctrl()
+            .write_with_zero(|w| w.bits(UEP_R_RES_ACK | UEP_T_RES_NAK));
     }
-    unsafe { usb.dev_ad().write_with_zero(|w| w.bits(0x00)); }
+    unsafe {
+        usb.dev_ad().write_with_zero(|w| w.bits(0x00));
+    }
     unsafe {
         usb.ctrl().write_with_zero(|w| {
             w.uc_dev_pu_en().set_bit();
@@ -272,7 +277,9 @@ pub fn device_init(ep0_dma: u16, ep1_dma: u16, ep2_dma: u16, ep3_dma: u16) {
         w.pin_usb_ie().set_bit();
         w.pin_usb_dp_pu().set_bit()
     });
-    unsafe { usb.int_fg().write_with_zero(|w| w.bits(0xFF)); }
+    unsafe {
+        usb.int_fg().write_with_zero(|w| w.bits(0xFF));
+    }
     // The pull-down disable bit is written directly because the datasheet marks it
     // read-write while the SVD marks it read-only.
     unsafe {
@@ -324,7 +331,9 @@ pub fn pending_event() -> IntEvent {
 #[cfg(not(test))]
 pub fn clear_transfer_flag() {
     let usb = unsafe { peripherals::USB::steal() };
-    unsafe { usb.int_fg().write_with_zero(|w| w.uif_transfer().set_bit()); }
+    unsafe {
+        usb.int_fg().write_with_zero(|w| w.uif_transfer().set_bit());
+    }
 }
 
 // The bus-reset interrupt flag is cleared by writing its bit.
@@ -341,14 +350,18 @@ pub fn clear_reset_flag() {
 #[cfg(not(test))]
 pub fn clear_suspend_flag() {
     let usb = unsafe { peripherals::USB::steal() };
-    unsafe { usb.int_fg().write_with_zero(|w| w.uif_suspend().set_bit()); }
+    unsafe {
+        usb.int_fg().write_with_zero(|w| w.uif_suspend().set_bit());
+    }
 }
 
 // Interrupt flags are cleared by writing the given bit mask.
 #[cfg(not(test))]
 pub fn clear_flags(bits: u8) {
     let usb = unsafe { peripherals::USB::steal() };
-    unsafe { usb.int_fg().write_with_zero(|w| w.bits(bits)); }
+    unsafe {
+        usb.int_fg().write_with_zero(|w| w.bits(bits));
+    }
 }
 
 // The interrupt status byte is read and returned as raw status bits.
@@ -377,21 +390,21 @@ pub fn bus_suspended() -> bool {
 pub fn set_tx_len(ep: Endpoint, len: u8) {
     let usb = unsafe { peripherals::USB::steal() };
     match ep {
-        Endpoint::Ep0 => {
-            unsafe { usb.uep0_t_len().write(|w| w.bits(len)); }
-        }
-        Endpoint::Ep1 => {
-            unsafe { usb.uep1_t_len().write(|w| w.bits(len)); }
-        }
-        Endpoint::Ep2 => {
-            unsafe { usb.uep2_t_len_r8_uh_ep_pid().write(|w| w.bits(len)); }
-        }
-        Endpoint::Ep3 => {
-            unsafe { usb.uep3_t_len__r8_uh_tx_len().write(|w| w.bits(len)); }
-        }
-        Endpoint::Ep4 => {
-            unsafe { usb.uep4_t_len().write(|w| w.bits(len)); }
-        }
+        Endpoint::Ep0 => unsafe {
+            usb.uep0_t_len().write(|w| w.bits(len));
+        },
+        Endpoint::Ep1 => unsafe {
+            usb.uep1_t_len().write(|w| w.bits(len));
+        },
+        Endpoint::Ep2 => unsafe {
+            usb.uep2_t_len_r8_uh_ep_pid().write(|w| w.bits(len));
+        },
+        Endpoint::Ep3 => unsafe {
+            usb.uep3_t_len__r8_uh_tx_len().write(|w| w.bits(len));
+        },
+        Endpoint::Ep4 => unsafe {
+            usb.uep4_t_len().write(|w| w.bits(len));
+        },
     }
 }
 
@@ -401,9 +414,8 @@ pub fn toggle_tx(ep: Endpoint) {
     let usb = unsafe { peripherals::USB::steal() };
     match ep {
         Endpoint::Ep0 => {
-            usb.uep0_ctrl().modify(|r, w| {
-                w.uep_t_tog().bit(true ^ r.uep_t_tog().bit())
-            });
+            usb.uep0_ctrl()
+                .modify(|r, w| w.uep_t_tog().bit(true ^ r.uep_t_tog().bit()));
         }
         Endpoint::Ep1 => {
             usb.uep1_ctrl__r8_uh_setup().modify(|r, w| {
@@ -412,20 +424,16 @@ pub fn toggle_tx(ep: Endpoint) {
             });
         }
         Endpoint::Ep2 => {
-            usb.uep2_ctrl_r8_uh_rx_ctrl().modify(|r, w| {
-                w.uep_t_tog().bit(r.uep_t_tog().bit() ^ true)
-            });
+            usb.uep2_ctrl_r8_uh_rx_ctrl()
+                .modify(|r, w| w.uep_t_tog().bit(r.uep_t_tog().bit() ^ true));
         }
         Endpoint::Ep3 => {
-            usb.uep3_ctrl__r8_uh_tx_ctrl().modify(|r, w| {
-                w.uep_t_tog_rb_uh_t_tog()
-                    .bit(r.uep_t_tog_rb_uh_t_tog().bit() ^ true)
-            });
+            usb.uep3_ctrl__r8_uh_tx_ctrl()
+                .modify(|r, w| w.uep_t_tog_rb_uh_t_tog().bit(r.uep_t_tog_rb_uh_t_tog().bit() ^ true));
         }
         Endpoint::Ep4 => {
-            usb.uep4_ctrl().modify(|r, w| {
-                w.uep_t_tog().bit(r.uep_t_tog().bit() ^ true)
-            });
+            usb.uep4_ctrl()
+                .modify(|r, w| w.uep_t_tog().bit(r.uep_t_tog().bit() ^ true));
         }
     }
 }
@@ -436,9 +444,8 @@ pub fn toggle_rx(ep: Endpoint) {
     let usb = unsafe { peripherals::USB::steal() };
     match ep {
         Endpoint::Ep0 => {
-            usb.uep0_ctrl().modify(|r, w| {
-                w.uep_r_tog().bit(r.uep_r_tog().bit() ^ true)
-            });
+            usb.uep0_ctrl()
+                .modify(|r, w| w.uep_r_tog().bit(r.uep_r_tog().bit() ^ true));
         }
         Endpoint::Ep1 => {
             usb.uep1_ctrl__r8_uh_setup().modify(|r, w| {
@@ -447,20 +454,16 @@ pub fn toggle_rx(ep: Endpoint) {
             });
         }
         Endpoint::Ep2 => {
-            usb.uep2_ctrl_r8_uh_rx_ctrl().modify(|r, w| {
-                w.uep_r_tog__rb_uh_r_tog()
-                    .bit(r.uep_r_tog__rb_uh_r_tog().bit() ^ true)
-            });
+            usb.uep2_ctrl_r8_uh_rx_ctrl()
+                .modify(|r, w| w.uep_r_tog__rb_uh_r_tog().bit(r.uep_r_tog__rb_uh_r_tog().bit() ^ true));
         }
         Endpoint::Ep3 => {
-            usb.uep3_ctrl__r8_uh_tx_ctrl().modify(|r, w| {
-                w.uep_r_tog().bit(r.uep_r_tog().bit() ^ true)
-            });
+            usb.uep3_ctrl__r8_uh_tx_ctrl()
+                .modify(|r, w| w.uep_r_tog().bit(r.uep_r_tog().bit() ^ true));
         }
         Endpoint::Ep4 => {
-            usb.uep4_ctrl().modify(|r, w| {
-                w.uep_r_tog().bit(r.uep_r_tog().bit() ^ true)
-            });
+            usb.uep4_ctrl()
+                .modify(|r, w| w.uep_r_tog().bit(r.uep_r_tog().bit() ^ true));
         }
     }
 }
@@ -472,46 +475,36 @@ pub fn finish_in(ep: Endpoint) {
     let usb = unsafe { peripherals::USB::steal() };
     match ep {
         Endpoint::Ep0 => {
-            usb.uep0_ctrl().modify(|r, w| {
-                w.uep_t_tog().bit(true ^ r.uep_t_tog().bit())
-            });
-            usb.uep0_ctrl().modify(|r, w| {
-                unsafe { w.bits(set_tx_response(r.bits(), UEP_T_RES_NAK)) }
-            });
+            usb.uep0_ctrl()
+                .modify(|r, w| w.uep_t_tog().bit(true ^ r.uep_t_tog().bit()));
+            usb.uep0_ctrl()
+                .modify(|r, w| unsafe { w.bits(set_tx_response(r.bits(), UEP_T_RES_NAK)) });
         }
         Endpoint::Ep1 => {
             usb.uep1_ctrl__r8_uh_setup().modify(|r, w| {
                 w.uep_t_tog__rb_uh_sof_en()
                     .bit(r.uep_t_tog__rb_uh_sof_en().bit() ^ true)
             });
-            usb.uep1_ctrl__r8_uh_setup().modify(|r, w| {
-                unsafe { w.bits(set_tx_response(r.bits(), UEP_T_RES_NAK)) }
-            });
+            usb.uep1_ctrl__r8_uh_setup()
+                .modify(|r, w| unsafe { w.bits(set_tx_response(r.bits(), UEP_T_RES_NAK)) });
         }
         Endpoint::Ep2 => {
-            usb.uep2_ctrl_r8_uh_rx_ctrl().modify(|r, w| {
-                w.uep_t_tog().bit(r.uep_t_tog().bit() ^ true)
-            });
-            usb.uep2_ctrl_r8_uh_rx_ctrl().modify(|r, w| {
-                unsafe { w.bits(set_tx_response(r.bits(), UEP_T_RES_NAK)) }
-            });
+            usb.uep2_ctrl_r8_uh_rx_ctrl()
+                .modify(|r, w| w.uep_t_tog().bit(r.uep_t_tog().bit() ^ true));
+            usb.uep2_ctrl_r8_uh_rx_ctrl()
+                .modify(|r, w| unsafe { w.bits(set_tx_response(r.bits(), UEP_T_RES_NAK)) });
         }
         Endpoint::Ep3 => {
-            usb.uep3_ctrl__r8_uh_tx_ctrl().modify(|r, w| {
-                w.uep_t_tog_rb_uh_t_tog()
-                    .bit(r.uep_t_tog_rb_uh_t_tog().bit() ^ true)
-            });
-            usb.uep3_ctrl__r8_uh_tx_ctrl().modify(|r, w| {
-                unsafe { w.bits(set_tx_response(r.bits(), UEP_T_RES_NAK)) }
-            });
+            usb.uep3_ctrl__r8_uh_tx_ctrl()
+                .modify(|r, w| w.uep_t_tog_rb_uh_t_tog().bit(r.uep_t_tog_rb_uh_t_tog().bit() ^ true));
+            usb.uep3_ctrl__r8_uh_tx_ctrl()
+                .modify(|r, w| unsafe { w.bits(set_tx_response(r.bits(), UEP_T_RES_NAK)) });
         }
         Endpoint::Ep4 => {
-            usb.uep4_ctrl().modify(|r, w| {
-                w.uep_t_tog().bit(r.uep_t_tog().bit() ^ true)
-            });
-            usb.uep4_ctrl().modify(|r, w| {
-                unsafe { w.bits(set_tx_response(r.bits(), UEP_T_RES_NAK)) }
-            });
+            usb.uep4_ctrl()
+                .modify(|r, w| w.uep_t_tog().bit(r.uep_t_tog().bit() ^ true));
+            usb.uep4_ctrl()
+                .modify(|r, w| unsafe { w.bits(set_tx_response(r.bits(), UEP_T_RES_NAK)) });
         }
     }
 }
@@ -523,34 +516,39 @@ pub fn start_in(ep: Endpoint, len: u8) {
     let usb = unsafe { peripherals::USB::steal() };
     match ep {
         Endpoint::Ep0 => {
-            unsafe { usb.uep0_t_len().write(|w| w.bits(len)); }
-            usb.uep0_ctrl().modify(|r, w| {
-                unsafe { w.bits(set_tx_response(r.bits(), UEP_T_RES_ACK)) }
-            });
+            unsafe {
+                usb.uep0_t_len().write(|w| w.bits(len));
+            }
+            usb.uep0_ctrl()
+                .modify(|r, w| unsafe { w.bits(set_tx_response(r.bits(), UEP_T_RES_ACK)) });
         }
         Endpoint::Ep1 => {
-            unsafe { usb.uep1_t_len().write(|w| w.bits(len)); }
-            usb.uep1_ctrl__r8_uh_setup().modify(|r, w| {
-                unsafe { w.bits(set_tx_response(r.bits(), UEP_T_RES_ACK)) }
-            });
+            unsafe {
+                usb.uep1_t_len().write(|w| w.bits(len));
+            }
+            usb.uep1_ctrl__r8_uh_setup()
+                .modify(|r, w| unsafe { w.bits(set_tx_response(r.bits(), UEP_T_RES_ACK)) });
         }
         Endpoint::Ep2 => {
-            unsafe { usb.uep2_t_len_r8_uh_ep_pid().write(|w| w.bits(len)); }
-            usb.uep2_ctrl_r8_uh_rx_ctrl().modify(|r, w| {
-                unsafe { w.bits(set_tx_response(r.bits(), UEP_T_RES_ACK)) }
-            });
+            unsafe {
+                usb.uep2_t_len_r8_uh_ep_pid().write(|w| w.bits(len));
+            }
+            usb.uep2_ctrl_r8_uh_rx_ctrl()
+                .modify(|r, w| unsafe { w.bits(set_tx_response(r.bits(), UEP_T_RES_ACK)) });
         }
         Endpoint::Ep3 => {
-            unsafe { usb.uep3_t_len__r8_uh_tx_len().write(|w| w.bits(len)); }
-            usb.uep3_ctrl__r8_uh_tx_ctrl().modify(|r, w| {
-                unsafe { w.bits(set_tx_response(r.bits(), UEP_T_RES_ACK)) }
-            });
+            unsafe {
+                usb.uep3_t_len__r8_uh_tx_len().write(|w| w.bits(len));
+            }
+            usb.uep3_ctrl__r8_uh_tx_ctrl()
+                .modify(|r, w| unsafe { w.bits(set_tx_response(r.bits(), UEP_T_RES_ACK)) });
         }
         Endpoint::Ep4 => {
-            unsafe { usb.uep4_t_len().write(|w| w.bits(len)); }
-            usb.uep4_ctrl().modify(|r, w| {
-                unsafe { w.bits(set_tx_response(r.bits(), UEP_T_RES_ACK)) }
-            });
+            unsafe {
+                usb.uep4_t_len().write(|w| w.bits(len));
+            }
+            usb.uep4_ctrl()
+                .modify(|r, w| unsafe { w.bits(set_tx_response(r.bits(), UEP_T_RES_ACK)) });
         }
     }
 }
@@ -562,54 +560,44 @@ pub fn set_halt(ep: Endpoint, dir: EpDir) {
     let usb = unsafe { peripherals::USB::steal() };
     match (ep, dir) {
         (Endpoint::Ep0, EpDir::In) => {
-            usb.uep0_ctrl().modify(|r, w| {
-                unsafe { w.bits(clear_tx_tog_and_set(r.bits(), UEP_T_RES_STALL)) }
-            });
+            usb.uep0_ctrl()
+                .modify(|r, w| unsafe { w.bits(clear_tx_tog_and_set(r.bits(), UEP_T_RES_STALL)) });
         }
         (Endpoint::Ep0, EpDir::Out) => {
-            usb.uep0_ctrl().modify(|r, w| {
-                unsafe { w.bits(clear_rx_tog_and_set(r.bits(), UEP_R_RES_STALL)) }
-            });
+            usb.uep0_ctrl()
+                .modify(|r, w| unsafe { w.bits(clear_rx_tog_and_set(r.bits(), UEP_R_RES_STALL)) });
         }
         (Endpoint::Ep1, EpDir::In) => {
-            usb.uep1_ctrl__r8_uh_setup().modify(|r, w| {
-                unsafe { w.bits(clear_tx_tog_and_set(r.bits(), UEP_T_RES_STALL)) }
-            });
+            usb.uep1_ctrl__r8_uh_setup()
+                .modify(|r, w| unsafe { w.bits(clear_tx_tog_and_set(r.bits(), UEP_T_RES_STALL)) });
         }
         (Endpoint::Ep1, EpDir::Out) => {
-            usb.uep1_ctrl__r8_uh_setup().modify(|r, w| {
-                unsafe { w.bits(clear_rx_tog_and_set(r.bits(), UEP_R_RES_STALL)) }
-            });
+            usb.uep1_ctrl__r8_uh_setup()
+                .modify(|r, w| unsafe { w.bits(clear_rx_tog_and_set(r.bits(), UEP_R_RES_STALL)) });
         }
         (Endpoint::Ep2, EpDir::In) => {
-            usb.uep2_ctrl_r8_uh_rx_ctrl().modify(|r, w| {
-                unsafe { w.bits(clear_tx_tog_and_set(r.bits(), UEP_T_RES_STALL)) }
-            });
+            usb.uep2_ctrl_r8_uh_rx_ctrl()
+                .modify(|r, w| unsafe { w.bits(clear_tx_tog_and_set(r.bits(), UEP_T_RES_STALL)) });
         }
         (Endpoint::Ep2, EpDir::Out) => {
-            usb.uep2_ctrl_r8_uh_rx_ctrl().modify(|r, w| {
-                unsafe { w.bits(clear_rx_tog_and_set(r.bits(), UEP_R_RES_STALL)) }
-            });
+            usb.uep2_ctrl_r8_uh_rx_ctrl()
+                .modify(|r, w| unsafe { w.bits(clear_rx_tog_and_set(r.bits(), UEP_R_RES_STALL)) });
         }
         (Endpoint::Ep3, EpDir::In) => {
-            usb.uep3_ctrl__r8_uh_tx_ctrl().modify(|r, w| {
-                unsafe { w.bits(clear_tx_tog_and_set(r.bits(), UEP_T_RES_STALL)) }
-            });
+            usb.uep3_ctrl__r8_uh_tx_ctrl()
+                .modify(|r, w| unsafe { w.bits(clear_tx_tog_and_set(r.bits(), UEP_T_RES_STALL)) });
         }
         (Endpoint::Ep3, EpDir::Out) => {
-            usb.uep3_ctrl__r8_uh_tx_ctrl().modify(|r, w| {
-                unsafe { w.bits(clear_rx_tog_and_set(r.bits(), UEP_R_RES_STALL)) }
-            });
+            usb.uep3_ctrl__r8_uh_tx_ctrl()
+                .modify(|r, w| unsafe { w.bits(clear_rx_tog_and_set(r.bits(), UEP_R_RES_STALL)) });
         }
         (Endpoint::Ep4, EpDir::In) => {
-            usb.uep4_ctrl().modify(|r, w| {
-                unsafe { w.bits(clear_tx_tog_and_set(r.bits(), UEP_T_RES_STALL)) }
-            });
+            usb.uep4_ctrl()
+                .modify(|r, w| unsafe { w.bits(clear_tx_tog_and_set(r.bits(), UEP_T_RES_STALL)) });
         }
         (Endpoint::Ep4, EpDir::Out) => {
-            usb.uep4_ctrl().modify(|r, w| {
-                unsafe { w.bits(clear_rx_tog_and_set(r.bits(), UEP_R_RES_STALL)) }
-            });
+            usb.uep4_ctrl()
+                .modify(|r, w| unsafe { w.bits(clear_rx_tog_and_set(r.bits(), UEP_R_RES_STALL)) });
         }
     }
 }
@@ -621,54 +609,44 @@ pub fn clear_halt(ep: Endpoint, dir: EpDir) {
     let usb = unsafe { peripherals::USB::steal() };
     match (ep, dir) {
         (Endpoint::Ep0, EpDir::In) => {
-            usb.uep0_ctrl().modify(|r, w| {
-                unsafe { w.bits(clear_tx_tog_and_set(r.bits(), UEP_T_RES_NAK)) }
-            });
+            usb.uep0_ctrl()
+                .modify(|r, w| unsafe { w.bits(clear_tx_tog_and_set(r.bits(), UEP_T_RES_NAK)) });
         }
         (Endpoint::Ep0, EpDir::Out) => {
-            usb.uep0_ctrl().modify(|r, w| {
-                unsafe { w.bits(clear_rx_tog_and_set(r.bits(), UEP_R_RES_ACK)) }
-            });
+            usb.uep0_ctrl()
+                .modify(|r, w| unsafe { w.bits(clear_rx_tog_and_set(r.bits(), UEP_R_RES_ACK)) });
         }
         (Endpoint::Ep1, EpDir::In) => {
-            usb.uep1_ctrl__r8_uh_setup().modify(|r, w| {
-                unsafe { w.bits(clear_tx_tog_and_set(r.bits(), UEP_T_RES_NAK)) }
-            });
+            usb.uep1_ctrl__r8_uh_setup()
+                .modify(|r, w| unsafe { w.bits(clear_tx_tog_and_set(r.bits(), UEP_T_RES_NAK)) });
         }
         (Endpoint::Ep1, EpDir::Out) => {
-            usb.uep1_ctrl__r8_uh_setup().modify(|r, w| {
-                unsafe { w.bits(clear_rx_tog_and_set(r.bits(), UEP_R_RES_ACK)) }
-            });
+            usb.uep1_ctrl__r8_uh_setup()
+                .modify(|r, w| unsafe { w.bits(clear_rx_tog_and_set(r.bits(), UEP_R_RES_ACK)) });
         }
         (Endpoint::Ep2, EpDir::In) => {
-            usb.uep2_ctrl_r8_uh_rx_ctrl().modify(|r, w| {
-                unsafe { w.bits(clear_tx_tog_and_set(r.bits(), UEP_T_RES_NAK)) }
-            });
+            usb.uep2_ctrl_r8_uh_rx_ctrl()
+                .modify(|r, w| unsafe { w.bits(clear_tx_tog_and_set(r.bits(), UEP_T_RES_NAK)) });
         }
         (Endpoint::Ep2, EpDir::Out) => {
-            usb.uep2_ctrl_r8_uh_rx_ctrl().modify(|r, w| {
-                unsafe { w.bits(clear_rx_tog_and_set(r.bits(), UEP_R_RES_ACK)) }
-            });
+            usb.uep2_ctrl_r8_uh_rx_ctrl()
+                .modify(|r, w| unsafe { w.bits(clear_rx_tog_and_set(r.bits(), UEP_R_RES_ACK)) });
         }
         (Endpoint::Ep3, EpDir::In) => {
-            usb.uep3_ctrl__r8_uh_tx_ctrl().modify(|r, w| {
-                unsafe { w.bits(clear_tx_tog_and_set(r.bits(), UEP_T_RES_NAK)) }
-            });
+            usb.uep3_ctrl__r8_uh_tx_ctrl()
+                .modify(|r, w| unsafe { w.bits(clear_tx_tog_and_set(r.bits(), UEP_T_RES_NAK)) });
         }
         (Endpoint::Ep3, EpDir::Out) => {
-            usb.uep3_ctrl__r8_uh_tx_ctrl().modify(|r, w| {
-                unsafe { w.bits(clear_rx_tog_and_set(r.bits(), UEP_R_RES_ACK)) }
-            });
+            usb.uep3_ctrl__r8_uh_tx_ctrl()
+                .modify(|r, w| unsafe { w.bits(clear_rx_tog_and_set(r.bits(), UEP_R_RES_ACK)) });
         }
         (Endpoint::Ep4, EpDir::In) => {
-            usb.uep4_ctrl().modify(|r, w| {
-                unsafe { w.bits(clear_tx_tog_and_set(r.bits(), UEP_T_RES_NAK)) }
-            });
+            usb.uep4_ctrl()
+                .modify(|r, w| unsafe { w.bits(clear_tx_tog_and_set(r.bits(), UEP_T_RES_NAK)) });
         }
         (Endpoint::Ep4, EpDir::Out) => {
-            usb.uep4_ctrl().modify(|r, w| {
-                unsafe { w.bits(clear_rx_tog_and_set(r.bits(), UEP_R_RES_ACK)) }
-            });
+            usb.uep4_ctrl()
+                .modify(|r, w| unsafe { w.bits(clear_rx_tog_and_set(r.bits(), UEP_R_RES_ACK)) });
         }
     }
 }
@@ -727,26 +705,24 @@ pub fn is_halted(ep: Endpoint, dir: EpDir) -> bool {
 #[cfg(not(test))]
 pub fn reset_device() {
     let usb = unsafe { peripherals::USB::steal() };
-    unsafe { usb.dev_ad().write(|w| w.bits(0)); }
     unsafe {
-        usb.uep0_ctrl().write_with_zero(|w| {
-            w.bits(UEP_R_RES_ACK | UEP_T_RES_NAK)
-        });
+        usb.dev_ad().write(|w| w.bits(0));
     }
     unsafe {
-        usb.uep1_ctrl__r8_uh_setup().write_with_zero(|w| {
-            w.bits(UEP_R_RES_ACK | UEP_T_RES_NAK)
-        });
+        usb.uep0_ctrl()
+            .write_with_zero(|w| w.bits(UEP_R_RES_ACK | UEP_T_RES_NAK));
     }
     unsafe {
-        usb.uep2_ctrl_r8_uh_rx_ctrl().write_with_zero(|w| {
-            w.bits(UEP_R_RES_ACK | UEP_T_RES_NAK)
-        });
+        usb.uep1_ctrl__r8_uh_setup()
+            .write_with_zero(|w| w.bits(UEP_R_RES_ACK | UEP_T_RES_NAK));
     }
     unsafe {
-        usb.uep3_ctrl__r8_uh_tx_ctrl().write_with_zero(|w| {
-            w.bits(UEP_R_RES_ACK | UEP_T_RES_NAK)
-        });
+        usb.uep2_ctrl_r8_uh_rx_ctrl()
+            .write_with_zero(|w| w.bits(UEP_R_RES_ACK | UEP_T_RES_NAK));
+    }
+    unsafe {
+        usb.uep3_ctrl__r8_uh_tx_ctrl()
+            .write_with_zero(|w| w.bits(UEP_R_RES_ACK | UEP_T_RES_NAK));
     }
 }
 
@@ -783,7 +759,9 @@ pub fn ep0_stall() {
 #[cfg(not(test))]
 pub fn ep0_set_ack_nak() {
     let usb = unsafe { peripherals::USB::steal() };
-    unsafe { usb.uep0_ctrl().write(|w| w.bits(UEP_R_RES_ACK | UEP_T_RES_NAK)); }
+    unsafe {
+        usb.uep0_ctrl().write(|w| w.bits(UEP_R_RES_ACK | UEP_T_RES_NAK));
+    }
 }
 
 // Control data of the given length is sent on endpoint zero,
@@ -791,7 +769,9 @@ pub fn ep0_set_ack_nak() {
 #[cfg(not(test))]
 pub fn ep0_data_ack(len: u8) {
     let usb = unsafe { peripherals::USB::steal() };
-    unsafe { usb.uep0_t_len().write(|w| w.bits(len)); }
+    unsafe {
+        usb.uep0_t_len().write(|w| w.bits(len));
+    }
     unsafe {
         usb.uep0_ctrl().write_with_zero(|w| {
             w.bits(UEP_R_RES_ACK | UEP_T_RES_ACK);
@@ -806,7 +786,9 @@ pub fn ep0_data_ack(len: u8) {
 pub fn set_device_address(addr: u8) {
     let usb = unsafe { peripherals::USB::steal() };
     usb.dev_ad().modify(|r, w| {
-        unsafe { w.bits(addr); }
+        unsafe {
+            w.bits(addr);
+        }
         w.uda_gp_bit().bit(r.uda_gp_bit().bit() & true)
     });
 }
@@ -817,8 +799,7 @@ pub fn set_device_address(addr: u8) {
 pub fn remote_wakeup() {
     let sys = unsafe { hal::pac::SYS::steal() };
     let usb = unsafe { peripherals::USB::steal() };
-    sys.pin_analog_ie()
-        .modify(|_, w| w.pin_usb_dp_pu().clear_bit());
+    sys.pin_analog_ie().modify(|_, w| w.pin_usb_dp_pu().clear_bit());
     usb.udev_ctrl__r8_uhost_ctrl()
         .modify(|_, w| w.ud_low_speed__rb_uh_low_speed().set_bit());
     hal::delay_ms(2);
@@ -1119,7 +1100,6 @@ pub fn keyboard_dma_idle() -> bool {
 
 pub fn nak_keyboard_in() {
     let usb = unsafe { peripherals::USB::steal() };
-    usb.uep1_ctrl__r8_uh_setup().modify(|r, w| unsafe {
-        w.bits(set_tx_response(r.bits(), UEP_T_RES_NAK))
-    });
+    usb.uep1_ctrl__r8_uh_setup()
+        .modify(|r, w| unsafe { w.bits(set_tx_response(r.bits(), UEP_T_RES_NAK)) });
 }

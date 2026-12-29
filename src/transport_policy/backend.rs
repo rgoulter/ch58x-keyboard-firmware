@@ -29,10 +29,7 @@ pub trait TransportBackend {
 /// Runs one policy step against `backend`.
 ///
 /// A report counts as delivered only when the backend returns [`Outcome::Done`].
-pub fn drive<B: TransportBackend>(
-    policy: &mut Policy,
-    backend: &mut B,
-) -> crate::transport_policy::Actions {
+pub fn drive<B: TransportBackend>(policy: &mut Policy, backend: &mut B) -> crate::transport_policy::Actions {
     let snapshot = backend.snapshot();
     let actions = policy.poll(&snapshot);
     for action in actions.iter() {

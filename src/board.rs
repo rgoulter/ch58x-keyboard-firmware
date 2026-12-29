@@ -178,13 +178,11 @@ const _: () = assert!(CFG_DESCR[CFG_HID_KEY_OFFSET + 1] == 0x21);
 const _: () = assert!(CFG_DESCR[CFG_HID_STATUS_OFFSET] == 0x09);
 const _: () = assert!(CFG_DESCR[CFG_HID_STATUS_OFFSET + 1] == 0x21);
 const _: () = assert!(
-    CFG_DESCR[CFG_HID_KEY_OFFSET + 7] as u16
-        | ((CFG_DESCR[CFG_HID_KEY_OFFSET + 8] as u16) << 8)
+    CFG_DESCR[CFG_HID_KEY_OFFSET + 7] as u16 | ((CFG_DESCR[CFG_HID_KEY_OFFSET + 8] as u16) << 8)
         == KEY_REP_DESC.len() as u16
 );
 const _: () = assert!(
-    CFG_DESCR[CFG_HID_STATUS_OFFSET + 7] as u16
-        | ((CFG_DESCR[CFG_HID_STATUS_OFFSET + 8] as u16) << 8)
+    CFG_DESCR[CFG_HID_STATUS_OFFSET + 7] as u16 | ((CFG_DESCR[CFG_HID_STATUS_OFFSET + 8] as u16) << 8)
         == STATUS_REP_DESC.len() as u16
 );
 const _: () = assert!(OTHER_SPEED_CFG_DESCR.len() == CFG_DESCR.len());

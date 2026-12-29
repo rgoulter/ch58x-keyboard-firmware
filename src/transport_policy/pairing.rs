@@ -64,10 +64,7 @@ impl PairingGate {
     }
 
     pub fn open(&mut self, profile: BleProfile, now: Ticks) {
-        self.gate = Gate::Open {
-            profile,
-            opened: now,
-        };
+        self.gate = Gate::Open { profile, opened: now };
         self.start_pending = Some(profile);
         self.stop_pending = false;
     }
@@ -103,14 +100,7 @@ impl PairingGate {
     ///
     /// `may_be_encrypting` is true while an unauthenticated connection is still
     /// within the authentication timeout, so a bonded host can finish encrypting.
-    pub fn poll(
-        &mut self,
-        now: Ticks,
-        ble: BleLink,
-        ble_epoch: Epoch,
-        may_be_encrypting: bool,
-        actions: &mut Actions,
-    ) {
+    pub fn poll(&mut self, now: Ticks, ble: BleLink, ble_epoch: Epoch, may_be_encrypting: bool, actions: &mut Actions) {
         if let Gate::Open { opened, .. } = self.gate {
             if now.elapsed_since(opened) >= self.timeout {
                 self.close();
@@ -122,11 +112,7 @@ impl PairingGate {
 
         let unauthenticated = ble == BleLink::ConnectedUnauthenticated;
         let waited_long_enough = !may_be_encrypting || self.refused == Some(ble_epoch);
-        if unauthenticated
-            && !self.is_open()
-            && waited_long_enough
-            && self.rejected != Some(ble_epoch)
-        {
+        if unauthenticated && !self.is_open() && waited_long_enough && self.rejected != Some(ble_epoch) {
             self.rejected = Some(ble_epoch);
             actions.push(Action::DisconnectUnauthenticated);
         }

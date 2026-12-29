@@ -19,11 +19,11 @@ use panic_halt as _;
 mod board;
 mod conn_interval;
 mod full_route;
-#[allow(dead_code, unused_imports)] // Future link-control actions are intentionally not wired yet.
-mod transport_policy;
 mod isr_cell;
 mod keymap;
 mod route;
+#[allow(dead_code, unused_imports)] // Future link-control actions are intentionally not wired yet.
+mod transport_policy;
 mod usb;
 mod usb_hw;
 mod usb_proto;

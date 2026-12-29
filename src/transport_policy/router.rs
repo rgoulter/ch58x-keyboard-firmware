@@ -2,9 +2,7 @@
 
 use crate::transport_policy::handoff::{Availability, Router};
 use crate::transport_policy::intent::{Intent, OutputPreference, Priority, SuspendPolicy};
-use crate::transport_policy::link::{
-    BleLink, BleProfile, Epoch, Links, Snapshot, Target, Ticks, UsbLink,
-};
+use crate::transport_policy::link::{BleLink, BleProfile, Epoch, Links, Snapshot, Target, Ticks, UsbLink};
 use crate::transport_policy::pairing::{PairingDecision, PairingGate, PairingRequest};
 use crate::transport_policy::{Action, Actions, Report};
 
@@ -151,9 +149,7 @@ fn availability(suspend_policy: SuspendPolicy, target: Target, links: &Links) ->
             UsbLink::Disconnected | UsbLink::VbusOnly => Availability::Absent,
         },
         Target::Ble(profile) => match links.ble.state {
-            BleLink::Authenticated { profile: connected } if connected == profile => {
-                Availability::Ready
-            }
+            BleLink::Authenticated { profile: connected } if connected == profile => Availability::Ready,
             _ => Availability::Absent,
         },
         Target::Dongle => match links.dongle.state {
@@ -201,9 +197,7 @@ impl Policy {
         for profile in 0..BleProfile::COUNT {
             if self.clear_pending[profile] {
                 self.clear_pending[profile] = false;
-                actions.push(Action::ClearBond(
-                    BleProfile::from_index(profile as u8).unwrap(),
-                ));
+                actions.push(Action::ClearBond(BleProfile::from_index(profile as u8).unwrap()));
             }
         }
 
@@ -266,16 +260,15 @@ impl Policy {
 
         // While the selected target is held, such as a suspended USB host that may be asleep,
         // forget intermediate reports so they are not replayed when it wakes.
-        let holding = self.router.active().is_some_and(|target| {
-            availability(suspend_policy, target, links) == Availability::Held
-        });
+        let holding = self
+            .router
+            .active()
+            .is_some_and(|target| availability(suspend_policy, target, links) == Availability::Held);
         let active = self.router.active();
         if holding {
             self.router.keep_latest_only();
         } else if let Some(held) = self.held {
-            if active == Some(held)
-                && availability(suspend_policy, held, links) == Availability::Ready
-            {
+            if active == Some(held) && availability(suspend_policy, held, links) == Availability::Ready {
                 // The host may have dropped its key state while it was suspended,
                 // so repeat the current report once it can receive again.
                 self.router.require_sync(held.slot());

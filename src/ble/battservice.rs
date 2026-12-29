@@ -4,11 +4,11 @@
 //! `Batt_AddService()`. Missing battery service is a common reason Apple
 //! connects as keyboard then drops after GATT discovery.
 
-use ch58x_hal as hal;
 use core::ptr;
 
+use ch58x_hal as hal;
 use hal::ble::ffi::ATT_BT_UUID_SIZE;
-use hal::ble::gatt::{GATT_PERMIT_READ, GATT_PROP_READ, GattAttrType, GattAttribute};
+use hal::ble::gatt::{GattAttrType, GattAttribute, GATT_PERMIT_READ, GATT_PROP_READ};
 use hal::ble::gatt_uuid;
 use hal::ble::gattservapp::{gattServiceCBs_t, GATTServApp, GATT_MAX_ENCRYPT_KEY_SIZE};
 use hal::println;
@@ -74,11 +74,6 @@ pub unsafe fn batt_init() {
         pfnAuthorizeAttrCB: None,
     };
 
-    GATTServApp::register_service(
-        &mut BATT_ATTR_TABLE[..],
-        GATT_MAX_ENCRYPT_KEY_SIZE,
-        &BATT_CB,
-    )
-    .unwrap();
+    GATTServApp::register_service(&mut BATT_ATTR_TABLE[..], GATT_MAX_ENCRYPT_KEY_SIZE, &BATT_CB).unwrap();
     println!("batt_init: Battery Level = {}%", BATT_LEVEL);
 }

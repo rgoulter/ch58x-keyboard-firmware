@@ -29,9 +29,7 @@ impl<const N: usize> DmaBuf<N> {
     // and that no DMA write overlaps the borrow.
     pub unsafe fn as_slice(&self) -> &[u8] {
         // SAFETY: Caller guarantees shared access is exclusive against writes.
-        unsafe {
-            core::slice::from_raw_parts(self.inner.get().cast::<u8>() as *const u8, N)
-        }
+        unsafe { core::slice::from_raw_parts(self.inner.get().cast::<u8>() as *const u8, N) }
     }
 
     // Exclusive access to the buffer contents is returned as a mutable slice.
@@ -98,7 +96,9 @@ impl<T> IsrOwned<T> {
     // and it must restrict access to the interrupt or to code before interrupts enable.
     pub unsafe fn set(&self, value: T) {
         // SAFETY: Caller guarantees exclusive access against all other uses.
-        unsafe { *self.inner.get() = value; }
+        unsafe {
+            *self.inner.get() = value;
+        }
     }
 }
 

@@ -214,12 +214,7 @@ impl Router {
 
     /// Records that the transport accepted `send`.
     pub fn accepted(&mut self, send: Action) {
-        let Action::SendReport {
-            target,
-            epoch,
-            report,
-        } = send
-        else {
+        let Action::SendReport { target, epoch, report } = send else {
             return;
         };
         if self.active != Some((target, epoch)) {

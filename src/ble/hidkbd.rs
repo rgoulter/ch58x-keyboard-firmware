@@ -16,39 +16,32 @@
 //! - RAM copies of AD/scan-rsp (in case stack keeps pointers)
 //! - No GAPRole_SetParameter from state-change CB for advertising
 
-use ch58x_hal as hal;
 use core::mem::size_of_val;
 use core::ptr;
 use core::sync::atomic::{AtomicU8, Ordering};
 
+use ch58x_hal as hal;
 use hal::ble::ffi::{
-    tmos_msg_deallocate, tmos_msg_receive, tmos_start_task,
-    GAPBOND_PAIRING_MODE_INITIATE, GAPBOND_PAIRING_MODE_NO_PAIRING,
-    GAPBOND_PAIRING_MODE_WAIT_FOR_REQ, GAPBOND_PERI_BONDING_ENABLED,
-    GAPBOND_PERI_DEFAULT_PASSCODE, GAPBOND_PERI_IO_CAPABILITIES, GAPBOND_PERI_MITM_PROTECTION,
-    GAPBOND_PERI_PAIRING_MODE, GAPBondMgr_SetParameter,
-    GAPROLE_ADVERTISING, GAPROLE_ADVERT_DATA, GAPROLE_ADVERT_ENABLED, GAPROLE_BD_ADDR,
-    GAPROLE_CONNECTED, GAPROLE_ERROR, GAPROLE_INIT, GAPROLE_SCAN_RSP_DATA, GAPROLE_STARTED,
-    GAPROLE_WAITING, GGS_AddService, GGS_DEVICE_NAME_ATT, GGS_SetParameter, INVALID_CONNHANDLE,
-    SYS_EVENT_MSG, TGAP_DISC_ADV_INT_MAX, TGAP_DISC_ADV_INT_MIN, TGAP_LIM_ADV_TIMEOUT,
-    TMOS_ProcessEventRegister, TMOS_SystemProcess,
-};
-use hal::ble::ffi::{
-    GAPBOND_BOND_COUNT, GAPBOND_PAIRING_STATE_BOND_SAVED, GAPBondMgr_GetParameter,
+    tmos_msg_deallocate, tmos_msg_receive, tmos_start_task, GAPBondMgr_GetParameter, GAPBondMgr_SetParameter,
+    GGS_AddService, GGS_SetParameter, TMOS_ProcessEventRegister, TMOS_SystemProcess, GAPBOND_BOND_COUNT,
+    GAPBOND_PAIRING_MODE_INITIATE, GAPBOND_PAIRING_MODE_NO_PAIRING, GAPBOND_PAIRING_MODE_WAIT_FOR_REQ,
+    GAPBOND_PAIRING_STATE_BOND_SAVED, GAPBOND_PERI_BONDING_ENABLED, GAPBOND_PERI_DEFAULT_PASSCODE,
+    GAPBOND_PERI_IO_CAPABILITIES, GAPBOND_PERI_MITM_PROTECTION, GAPBOND_PERI_PAIRING_MODE, GAPROLE_ADVERTISING,
+    GAPROLE_ADVERT_DATA, GAPROLE_ADVERT_ENABLED, GAPROLE_BD_ADDR, GAPROLE_CONNECTED, GAPROLE_ERROR, GAPROLE_INIT,
+    GAPROLE_SCAN_RSP_DATA, GAPROLE_STARTED, GAPROLE_WAITING, GGS_DEVICE_NAME_ATT, INVALID_CONNHANDLE, SYS_EVENT_MSG,
+    TGAP_DISC_ADV_INT_MAX, TGAP_DISC_ADV_INT_MIN, TGAP_LIM_ADV_TIMEOUT,
 };
 use hal::ble::gap::{
-    GAPRole_GetParameter, GAPRole_PeripheralStartDevice, GAPRole_SetParameter, GAP_GetParamValue,
-    GAP_LINK_ESTABLISHED_EVENT, GAP_SetParamValue, gapBondCBs_t, gapRoleEvent_t, gapRole_States_t,
-    gapRolesCBs_t,
+    gapBondCBs_t, gapRoleEvent_t, gapRole_States_t, gapRolesCBs_t, GAPRole_GetParameter, GAPRole_PeripheralStartDevice,
+    GAPRole_SetParameter, GAP_GetParamValue, GAP_SetParamValue, GAP_LINK_ESTABLISHED_EVENT,
 };
 use hal::ble::gattservapp::{GATTServApp, GATT_ALL_SERVICES};
 use hal::println;
 
 use crate::common::{
-    AppEvent, APP_CHANNEL, ADVERT_DATA, ATT_DEVICE_NAME, BRINGUP_ENABLE_PAIRING,
-    BRINGUP_PAIR_INITIATE, HID_HIGH_ADV_INT_MAX, HID_HIGH_ADV_INT_MIN,
-    HID_HIGH_ADV_TIMEOUT_SECS, HID_INITIAL_ADV_INT_MAX, HID_INITIAL_ADV_INT_MIN,
-    HID_INITIAL_ADV_TIMEOUT_SECS, HID_LOW_ADV_INT_MAX, HID_LOW_ADV_INT_MIN,
+    AppEvent, ADVERT_DATA, APP_CHANNEL, ATT_DEVICE_NAME, BRINGUP_ENABLE_PAIRING, BRINGUP_PAIR_INITIATE,
+    HID_HIGH_ADV_INT_MAX, HID_HIGH_ADV_INT_MIN, HID_HIGH_ADV_TIMEOUT_SECS, HID_INITIAL_ADV_INT_MAX,
+    HID_INITIAL_ADV_INT_MIN, HID_INITIAL_ADV_TIMEOUT_SECS, HID_LOW_ADV_INT_MAX, HID_LOW_ADV_INT_MIN,
     HID_LOW_ADV_TIMEOUT_SECS, SCAN_RSP_DATA, START_DEVICE_EVT,
 };
 use crate::devinfo::SYSTEM_ID;
@@ -74,8 +67,7 @@ fn log_status(what: &str, status: Result<(), core::num::NonZeroU8>) {
 
 fn log_bond_count(stage: &str) {
     let mut count = 0u8;
-    let status =
-        unsafe { GAPBondMgr_GetParameter(GAPBOND_BOND_COUNT, ptr::from_mut(&mut count).cast()) };
+    let status = unsafe { GAPBondMgr_GetParameter(GAPBOND_BOND_COUNT, ptr::from_mut(&mut count).cast()) };
     match status {
         Ok(()) => println!("bond count ({}): {}", stage, count),
         Err(err) => println!("bond count ({}): read failed (status=0x{:02x})", stage, err.get()),
@@ -155,19 +147,11 @@ pub unsafe fn common_init() {
         log_status("SetParam ADVERT_ENABLED=1", status);
         log_status(
             "SetParam SCAN_RSP",
-            GAPRole_SetParameter(
-                GAPROLE_SCAN_RSP_DATA,
-                SCAN_RSP_RAM_LEN,
-                SCAN_RSP_RAM.as_ptr() as _,
-            ),
+            GAPRole_SetParameter(GAPROLE_SCAN_RSP_DATA, SCAN_RSP_RAM_LEN, SCAN_RSP_RAM.as_ptr() as _),
         );
         log_status(
             "SetParam ADVERT_DATA",
-            GAPRole_SetParameter(
-                GAPROLE_ADVERT_DATA,
-                ADVERT_RAM_LEN,
-                ADVERT_RAM.as_ptr() as _,
-            ),
+            GAPRole_SetParameter(GAPROLE_ADVERT_DATA, ADVERT_RAM_LEN, ADVERT_RAM.as_ptr() as _),
         );
         println!(
             "common_init: C-HID AD scan_rsp={} advert={} (LIMITED|keyboard)",
@@ -224,11 +208,12 @@ pub unsafe fn common_init() {
 }
 
 unsafe fn configure_preferred_connection_parameters() {
-    use crate::common::{
-        DEFAULT_DESIRED_CONN_TIMEOUT, DEFAULT_DESIRED_MAX_CONN_INTERVAL,
-        DEFAULT_DESIRED_MIN_CONN_INTERVAL, DEFAULT_DESIRED_SLAVE_LATENCY,
-    };
     use hal::ble::ffi::{GGS_GetParameter, GGS_PERI_CONN_PARAM_ATT};
+
+    use crate::common::{
+        DEFAULT_DESIRED_CONN_TIMEOUT, DEFAULT_DESIRED_MAX_CONN_INTERVAL, DEFAULT_DESIRED_MIN_CONN_INTERVAL,
+        DEFAULT_DESIRED_SLAVE_LATENCY,
+    };
 
     // WCH gapPeriConnectParams_t is four consecutive aligned uint16_t fields:
     // minimum interval, maximum interval, latency and supervision timeout.
@@ -276,10 +261,7 @@ unsafe extern "C" fn on_gap_state_change(new_state: gapRole_States_t, event: *mu
         GAPROLE_CONNECTED => {
             if !event.is_null() && opcode == GAP_LINK_ESTABLISHED_EVENT {
                 CURRENT_CONN_HANDLE = (*event).linkCmpl.connectionHandle;
-                println!(
-                    "on_gap_state_change: connected.. !! handle={}",
-                    CURRENT_CONN_HANDLE
-                );
+                println!("on_gap_state_change: connected.. !! handle={}", CURRENT_CONN_HANDLE);
                 // C disables advertising while connected — defer to mainloop to
                 // avoid SetParameter in CB? C does it in CB successfully; keep
                 // C behaviour but use stack var.
@@ -319,12 +301,7 @@ unsafe extern "C" fn on_gap_state_change(new_state: gapRole_States_t, event: *mu
             let _ = GAPRole_GetParameter(GAPROLE_BD_ADDR, system_id.as_mut_ptr() as _);
             println!(
                 "bd_addr: {:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x}",
-                system_id[5],
-                system_id[4],
-                system_id[3],
-                system_id[2],
-                system_id[1],
-                system_id[0]
+                system_id[5], system_id[4], system_id[3], system_id[2], system_id[1], system_id[0]
             );
             system_id[7] = system_id[5];
             system_id[6] = system_id[4];
@@ -402,10 +379,7 @@ unsafe extern "C" fn app_tmos_task(task_id: u8, events: u16) -> u16 {
     }
 
     if events != 0 {
-        println!(
-            "app_tmos_task: unhandled events=0x{:04x} task={}",
-            events, task_id
-        );
+        println!("app_tmos_task: unhandled events=0x{:04x} task={}", events, task_id);
     }
     0
 }
@@ -413,8 +387,8 @@ unsafe extern "C" fn app_tmos_task(task_id: u8, events: u16) -> u16 {
 /// Ask the central for the keyboard's preferred parameters on an encrypted link.
 pub fn request_keyboard_interval(conn_handle: u16) {
     use crate::common::{
-        DEFAULT_DESIRED_CONN_TIMEOUT, DEFAULT_DESIRED_MAX_CONN_INTERVAL,
-        DEFAULT_DESIRED_MIN_CONN_INTERVAL, DEFAULT_DESIRED_SLAVE_LATENCY,
+        DEFAULT_DESIRED_CONN_TIMEOUT, DEFAULT_DESIRED_MAX_CONN_INTERVAL, DEFAULT_DESIRED_MIN_CONN_INTERVAL,
+        DEFAULT_DESIRED_SLAVE_LATENCY,
     };
     let app_id = APP_TASK_ID.load(Ordering::Relaxed);
     let result = unsafe {
@@ -447,10 +421,7 @@ pub fn peripheral_start(_hal_task_id: u8) {
         if ok != 0 {
             diagnostics::reached(diagnostics::START_SCHEDULED);
         }
-        println!(
-            "peripheral_start: scheduled START_DEVICE_EVT (tmos_start_task={})",
-            ok
-        );
+        println!("peripheral_start: scheduled START_DEVICE_EVT (tmos_start_task={})", ok);
     }
 }
 
@@ -458,12 +429,7 @@ pub fn peripheral_start(_hal_task_id: u8) {
 pub mod physical_passkey;
 
 /// Request physical keyboard passkey entry from the foreground loop.
-unsafe extern "C" fn on_gap_passcode_request(
-    _device_addr: *mut u8,
-    conn_handle: u16,
-    ui_inputs: u8,
-    ui_outputs: u8,
-) {
+unsafe extern "C" fn on_gap_passcode_request(_device_addr: *mut u8, conn_handle: u16, ui_inputs: u8, ui_outputs: u8) {
     diagnostics::request();
     physical_passkey::put(physical_passkey::Signal::Request {
         handle: conn_handle,

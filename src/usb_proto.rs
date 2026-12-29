@@ -147,8 +147,7 @@ pub fn resolve_descriptor(desc_type: u8, desc_index: u8, w_index: u16) -> Option
         }),
         USB_DESCR_TYP_HID => match (w_index & 0xFF) as u8 {
             0 => Some(ResolvedDescriptor {
-                data: &board::CFG_DESCR
-                    [board::CFG_HID_KEY_OFFSET..board::CFG_HID_KEY_OFFSET + board::HID_DESC_LEN],
+                data: &board::CFG_DESCR[board::CFG_HID_KEY_OFFSET..board::CFG_HID_KEY_OFFSET + board::HID_DESC_LEN],
                 len: board::HID_DESC_LEN as u8,
                 marks_ready: false,
             }),
@@ -348,8 +347,14 @@ mod tests {
         let rep0 = resolve_descriptor(report, 0, 0).expect("rep0");
         let rep1 = resolve_descriptor(report, 0, 1).expect("rep1");
         // Assert: Slices match board offsets and mouse marks ready.
-        assert_eq!(hid0.data, &board::CFG_DESCR[board::CFG_HID_KEY_OFFSET..board::CFG_HID_KEY_OFFSET + board::HID_DESC_LEN]);
-        assert_eq!(hid1.data, &board::CFG_DESCR[board::CFG_HID_STATUS_OFFSET..board::CFG_HID_STATUS_OFFSET + board::HID_DESC_LEN]);
+        assert_eq!(
+            hid0.data,
+            &board::CFG_DESCR[board::CFG_HID_KEY_OFFSET..board::CFG_HID_KEY_OFFSET + board::HID_DESC_LEN]
+        );
+        assert_eq!(
+            hid1.data,
+            &board::CFG_DESCR[board::CFG_HID_STATUS_OFFSET..board::CFG_HID_STATUS_OFFSET + board::HID_DESC_LEN]
+        );
         assert_eq!(hid0.len, board::HID_DESC_LEN as u8);
         assert_eq!(rep0.data, &board::KEY_REP_DESC);
         assert_eq!(rep1.data, &board::STATUS_REP_DESC);

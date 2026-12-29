@@ -12,16 +12,13 @@ use core::sync::atomic::AtomicU16;
 use ch58x_hal as hal;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::channel::Channel;
-
+pub use hal::ble::ffi::INVALID_CONNHANDLE;
 use hal::ble::ffi::{
-    GAP_ADTYPE_16BIT_MORE, GAP_ADTYPE_APPEARANCE, GAP_ADTYPE_FLAGS,
-    GAP_ADTYPE_FLAGS_BREDR_NOT_SUPPORTED, GAP_ADTYPE_FLAGS_LIMITED,
-    GAP_ADTYPE_LOCAL_NAME_COMPLETE, GAP_ADTYPE_POWER_LEVEL,
+    GAP_ADTYPE_16BIT_MORE, GAP_ADTYPE_APPEARANCE, GAP_ADTYPE_FLAGS, GAP_ADTYPE_FLAGS_BREDR_NOT_SUPPORTED,
+    GAP_ADTYPE_FLAGS_LIMITED, GAP_ADTYPE_LOCAL_NAME_COMPLETE, GAP_ADTYPE_POWER_LEVEL,
     GAP_ADTYPE_SLAVE_CONN_INTERVAL_RANGE,
 };
 use hal::ble::gatt_uuid;
-
-pub use hal::ble::ffi::INVALID_CONNHANDLE;
 
 pub const fn lo_u16(x: u16) -> u8 {
     (x & 0xff) as u8

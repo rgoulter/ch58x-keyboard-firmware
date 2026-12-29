@@ -81,11 +81,7 @@ impl TransportBackend for Mock {
     fn submit(&mut self, action: Action) -> Outcome {
         self.submitted.push(action);
         match action {
-            Action::SendReport {
-                target,
-                epoch,
-                report,
-            } => {
+            Action::SendReport { target, epoch, report } => {
                 let slot = target.slot();
                 if self.reject_stale && self.snapshot.links.epoch(slot) != epoch {
                     return Outcome::Stale;
@@ -95,9 +91,7 @@ impl TransportBackend for Mock {
                 }
                 let ready = match target {
                     Target::Usb => self.snapshot.links.usb.state == UsbLink::Enumerated,
-                    Target::Ble(profile) => {
-                        self.snapshot.links.ble.state == BleLink::Authenticated { profile }
-                    }
+                    Target::Ble(profile) => self.snapshot.links.ble.state == BleLink::Authenticated { profile },
                     Target::Dongle => self.snapshot.links.dongle.state == DongleLink::Ready,
                 };
                 if !ready {
@@ -144,12 +138,7 @@ fn usb_unplug_and_replug_while_holding_a_key_releases_ble_then_resyncs_usb() {
     let mut policy = Policy::default();
     let mut mock = Mock::new();
     mock.usb(UsbLink::Enumerated, 1);
-    mock.ble(
-        BleLink::Authenticated {
-            profile: profile(0),
-        },
-        1,
-    );
+    mock.ble(BleLink::Authenticated { profile: profile(0) }, 1);
     policy.observe(PRESS);
     step(&mut policy, &mut mock, 0);
     assert_eq!(mock.host(Slot::Usb), &[PRESS]);
@@ -179,12 +168,7 @@ fn usb_suspend_with_vbus_stays_on_usb_and_does_not_leak_to_ble() {
     policy.intend(Intent::SetSuspendPolicy(SuspendPolicy::StayOnUsb), Ticks(0));
     let mut mock = Mock::new();
     mock.usb(UsbLink::Enumerated, 1);
-    mock.ble(
-        BleLink::Authenticated {
-            profile: profile(0),
-        },
-        1,
-    );
+    mock.ble(BleLink::Authenticated { profile: profile(0) }, 1);
     policy.observe(PRESS);
     step(&mut policy, &mut mock, 0);
 
@@ -220,12 +204,7 @@ fn usb_suspend_without_vbus_falls_back_to_ble() {
     policy.intend(Intent::SetSuspendPolicy(SuspendPolicy::StayOnUsb), Ticks(0));
     let mut mock = Mock::new();
     mock.usb(UsbLink::Enumerated, 1);
-    mock.ble(
-        BleLink::Authenticated {
-            profile: profile(0),
-        },
-        1,
-    );
+    mock.ble(BleLink::Authenticated { profile: profile(0) }, 1);
     policy.observe(PRESS);
     step(&mut policy, &mut mock, 0);
 
@@ -250,12 +229,7 @@ fn fallback_suspend_policy_moves_to_ble_even_when_vbus_is_present() {
     policy.intend(Intent::SetSuspendPolicy(SuspendPolicy::Fallback), Ticks(0));
     let mut mock = Mock::new();
     mock.usb(UsbLink::Enumerated, 1);
-    mock.ble(
-        BleLink::Authenticated {
-            profile: profile(0),
-        },
-        1,
-    );
+    mock.ble(BleLink::Authenticated { profile: profile(0) }, 1);
     policy.observe(PRESS);
     step(&mut policy, &mut mock, 0);
 
@@ -284,12 +258,7 @@ fn switching_ble_profiles_while_holding_a_key_releases_the_old_profile() {
     let mut policy = Policy::default();
     let mut mock = Mock::new();
     mock.links().bonded = [true; 3];
-    mock.ble(
-        BleLink::Authenticated {
-            profile: profile(0),
-        },
-        1,
-    );
+    mock.ble(BleLink::Authenticated { profile: profile(0) }, 1);
     policy.observe(PRESS);
     step(&mut policy, &mut mock, 0);
     assert_eq!(mock.host(Slot::Ble), &[PRESS]);
@@ -305,22 +274,13 @@ fn switching_ble_profiles_while_holding_a_key_releases_the_old_profile() {
     // The old host drops, and the second profile connects.
     mock.ble(BleLink::Idle, 2);
     let reconnect = step(&mut policy, &mut mock, 3);
-    mock.ble(
-        BleLink::Authenticated {
-            profile: profile(1),
-        },
-        3,
-    );
+    mock.ble(BleLink::Authenticated { profile: profile(1) }, 3);
     step(&mut policy, &mut mock, 4);
 
     // Assert:
     assert_eq!(sends(&release), &[(Target::Ble(profile(0)), NEUTRAL)]);
-    assert!(disconnect.contains(Action::DisconnectBle {
-        epoch: Epoch::new(1)
-    }));
-    assert!(reconnect.contains(Action::Reconnect {
-        profile: profile(1)
-    }));
+    assert!(disconnect.contains(Action::DisconnectBle { epoch: Epoch::new(1) }));
+    assert!(reconnect.contains(Action::Reconnect { profile: profile(1) }));
     assert_eq!(mock.host(Slot::Ble), &[PRESS, NEUTRAL, PRESS]);
     assert_eq!(policy.active(), Some(Target::Ble(profile(1))));
 }
@@ -330,12 +290,7 @@ fn weak_ble_link_does_not_block_the_handoff_past_the_timeout() {
     // Assemble:
     let mut policy = Policy::default();
     let mut mock = Mock::new();
-    mock.ble(
-        BleLink::Authenticated {
-            profile: profile(0),
-        },
-        1,
-    );
+    mock.ble(BleLink::Authenticated { profile: profile(0) }, 1);
     policy.observe(PRESS);
     step(&mut policy, &mut mock, 0);
     assert_eq!(mock.host(Slot::Ble), &[PRESS]);
@@ -366,9 +321,7 @@ fn pairing_request_is_rejected_while_the_gate_is_closed_and_usb_typing_continues
 
     // Act: a central connects and asks to pair while pairing mode is closed.
     mock.ble(BleLink::ConnectedUnauthenticated, 2);
-    let decision = policy.pairing_request(PairingRequest {
-        epoch: Epoch::new(2),
-    });
+    let decision = policy.pairing_request(PairingRequest { epoch: Epoch::new(2) });
     let actions = step(&mut policy, &mut mock, 1);
     policy.observe(OTHER);
     let typing = step(&mut policy, &mut mock, 2);
@@ -392,31 +345,15 @@ fn pairing_is_accepted_only_while_open_and_the_gate_expires() {
     mock.usb(UsbLink::Enumerated, 1);
 
     // Act:
-    policy.intend(
-        Intent::OpenPairing {
-            profile: profile(1),
-        },
-        Ticks(0),
-    );
+    policy.intend(Intent::OpenPairing { profile: profile(1) }, Ticks(0));
     let opened = step(&mut policy, &mut mock, 0);
-    let accepted = policy.pairing_request(PairingRequest {
-        epoch: Epoch::new(1),
-    });
+    let accepted = policy.pairing_request(PairingRequest { epoch: Epoch::new(1) });
     let expired = step(&mut policy, &mut mock, 100);
-    let after = policy.pairing_request(PairingRequest {
-        epoch: Epoch::new(2),
-    });
+    let after = policy.pairing_request(PairingRequest { epoch: Epoch::new(2) });
 
     // Assert:
-    assert!(opened.contains(Action::StartPairing {
-        profile: profile(1)
-    }));
-    assert_eq!(
-        accepted,
-        PairingDecision::Accept {
-            profile: profile(1)
-        }
-    );
+    assert!(opened.contains(Action::StartPairing { profile: profile(1) }));
+    assert_eq!(accepted, PairingDecision::Accept { profile: profile(1) });
     assert!(expired.contains(Action::StopPairing));
     assert!(!policy.pairing_open());
     assert_eq!(after, PairingDecision::Reject);
@@ -430,12 +367,7 @@ fn unauthenticated_ble_is_dropped_after_the_authentication_timeout() {
         ..PolicyConfig::default()
     });
     let mut mock = Mock::new();
-    mock.ble(
-        BleLink::Authenticated {
-            profile: profile(0),
-        },
-        1,
-    );
+    mock.ble(BleLink::Authenticated { profile: profile(0) }, 1);
     policy.observe(PRESS);
     step(&mut policy, &mut mock, 0);
 
@@ -460,12 +392,7 @@ fn epoch_bump_mid_handoff_drops_stale_send_and_resets_sent_state() {
     let mut policy = Policy::default();
     let mut mock = Mock::new();
     mock.usb(UsbLink::Enumerated, 1);
-    mock.ble(
-        BleLink::Authenticated {
-            profile: profile(0),
-        },
-        1,
-    );
+    mock.ble(BleLink::Authenticated { profile: profile(0) }, 1);
     policy.observe(PRESS);
     step(&mut policy, &mut mock, 0);
 
@@ -509,12 +436,7 @@ fn dongle_takes_part_in_the_same_handoff_as_usb_and_ble() {
     let mut policy = Policy::default();
     let mut mock = Mock::new();
     mock.dongle(DongleLink::Ready, 1);
-    mock.ble(
-        BleLink::Authenticated {
-            profile: profile(0),
-        },
-        1,
-    );
+    mock.ble(BleLink::Authenticated { profile: profile(0) }, 1);
     policy.observe(PRESS);
     step(&mut policy, &mut mock, 0);
     assert_eq!(mock.host(Slot::Dongle), &[PRESS]);
@@ -541,16 +463,8 @@ fn pinned_output_does_not_fall_back_when_that_output_is_gone() {
     let mut policy = Policy::default();
     let mut mock = Mock::new();
     mock.usb(UsbLink::Enumerated, 1);
-    mock.ble(
-        BleLink::Authenticated {
-            profile: profile(0),
-        },
-        1,
-    );
-    policy.intend(
-        Intent::SetPreference(OutputPreference::Pinned(Target::Usb)),
-        Ticks(0),
-    );
+    mock.ble(BleLink::Authenticated { profile: profile(0) }, 1);
+    policy.intend(Intent::SetPreference(OutputPreference::Pinned(Target::Usb)), Ticks(0));
     policy.observe(PRESS);
     step(&mut policy, &mut mock, 0);
 
@@ -586,12 +500,7 @@ fn cancel_pairing_closes_the_gate() {
     // Assemble:
     let mut policy = Policy::default();
     let mut mock = Mock::new();
-    policy.intend(
-        Intent::OpenPairing {
-            profile: profile(0),
-        },
-        Ticks(0),
-    );
+    policy.intend(Intent::OpenPairing { profile: profile(0) }, Ticks(0));
     step(&mut policy, &mut mock, 0);
 
     // Act:
@@ -601,9 +510,7 @@ fn cancel_pairing_closes_the_gate() {
     // Assert:
     assert!(actions.contains(Action::StopPairing));
     assert_eq!(
-        policy.pairing_request(PairingRequest {
-            epoch: Epoch::new(1)
-        }),
+        policy.pairing_request(PairingRequest { epoch: Epoch::new(1) }),
         PairingDecision::Reject
     );
 }
@@ -621,18 +528,12 @@ fn reconnect_for_a_pinned_idle_profile_is_requested_once() {
     );
 
     // Act:
-    let polls: std::vec::Vec<_> = (0..4)
-        .map(|now| step(&mut policy, &mut mock, now))
-        .collect();
+    let polls: std::vec::Vec<_> = (0..4).map(|now| step(&mut policy, &mut mock, now)).collect();
 
     // Assert:
-    assert!(polls[0].contains(Action::Reconnect {
-        profile: profile(1)
-    }));
+    assert!(polls[0].contains(Action::Reconnect { profile: profile(1) }));
     for later in &polls[1..] {
-        assert!(!later.contains(Action::Reconnect {
-            profile: profile(1)
-        }));
+        assert!(!later.contains(Action::Reconnect { profile: profile(1) }));
     }
 }
 
@@ -702,12 +603,7 @@ fn bonded_reconnect_can_encrypt_within_the_authentication_timeout() {
 
     // Act: a bonded host connects and encrypts before the timeout.
     let early = step(&mut policy, &mut mock, 0);
-    mock.ble(
-        BleLink::Authenticated {
-            profile: profile(0),
-        },
-        1,
-    );
+    mock.ble(BleLink::Authenticated { profile: profile(0) }, 1);
     policy.observe(PRESS);
     let ready = step(&mut policy, &mut mock, 20);
 
@@ -721,12 +617,7 @@ fn batched_intents_do_not_overflow_actions_during_handoff() {
     // Assemble: begin leaving a busy BLE host for another profile.
     let mut policy = Policy::default();
     let mut mock = Mock::new();
-    mock.ble(
-        BleLink::Authenticated {
-            profile: profile(0),
-        },
-        1,
-    );
+    mock.ble(BleLink::Authenticated { profile: profile(0) }, 1);
     policy.observe(PRESS);
     step(&mut policy, &mut mock, 0);
     mock.links().ble.busy = true;
@@ -742,12 +633,7 @@ fn batched_intents_do_not_overflow_actions_during_handoff() {
     for i in 0..BleProfile::COUNT {
         policy.intend(Intent::ClearBond(profile(i as u8)), Ticks(81));
     }
-    policy.intend(
-        Intent::OpenPairing {
-            profile: profile(1),
-        },
-        Ticks(81),
-    );
+    policy.intend(Intent::OpenPairing { profile: profile(1) }, Ticks(81));
     let actions = step(&mut policy, &mut mock, 81);
 
     // Assert: all queued bond clears and the report survive the poll.

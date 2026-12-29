@@ -1,8 +1,8 @@
 //! Adapter from the existing USB/BLE drivers to the transport policy.
 use super::route::{Route, State};
 use super::transport_policy::{
-    self as policy, BleLink, BleProfile, Epoch, Intent, Link, Links, Policy, Snapshot,
-    SuspendPolicy, Target, Ticks, UsbLink,
+    self as policy, BleLink, BleProfile, Epoch, Intent, Link, Links, Policy, Snapshot, SuspendPolicy, Target, Ticks,
+    UsbLink,
 };
 
 pub type Report = [u8; 8];
@@ -76,11 +76,7 @@ impl Router {
         // actions are not wired on this board. Keep the established passkey,
         // advertising and reconnect paths in the BLE driver.
         match self.0.poll_reports(&snapshot)? {
-            policy::Action::SendReport {
-                target,
-                epoch,
-                report,
-            } => {
+            policy::Action::SendReport { target, epoch, report } => {
                 let route = match target {
                     Target::Usb => Route::Usb,
                     Target::Ble(_) => Route::Ble,
@@ -148,13 +144,7 @@ mod tests {
         let path = [ready(1), State::default()];
         assert_eq!(r.poll(0, path), None);
         r.observe(PRESS);
-        let busy = [
-            State {
-                busy: true,
-                ..ready(1)
-            },
-            State::default(),
-        ];
+        let busy = [State { busy: true, ..ready(1) }, State::default()];
         assert_eq!(r.poll(1, busy), None);
         r.observe(NEUTRAL);
         let event = r.poll(2, path);

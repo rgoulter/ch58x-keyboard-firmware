@@ -15,9 +15,7 @@ pub mod router;
 pub use backend::{drive, Outcome, TransportBackend};
 pub use handoff::Router;
 pub use intent::{Intent, OutputPreference, Priority, SuspendPolicy};
-pub use link::{
-    BleLink, BleProfile, DongleLink, Epoch, Link, Links, Slot, Snapshot, Target, Ticks, UsbLink,
-};
+pub use link::{BleLink, BleProfile, DongleLink, Epoch, Link, Links, Slot, Snapshot, Target, Ticks, UsbLink};
 pub use pairing::{PairingGate, PairingRequest};
 pub use router::{Policy, PolicyConfig};
 
@@ -104,8 +102,7 @@ impl Actions {
 
     /// The report send in this batch, if there is one.
     pub fn send(&self) -> Option<Action> {
-        self.iter()
-            .find(|action| matches!(action, Action::SendReport { .. }))
+        self.iter().find(|action| matches!(action, Action::SendReport { .. }))
     }
 
     pub fn contains(&self, action: Action) -> bool {
