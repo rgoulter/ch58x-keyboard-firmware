@@ -5,15 +5,11 @@ default:
 prepare-hal source:
     sh tools/prepare-hal.sh "{{source}}"
 
-# Install the authorized, pinned SDK clock calibration archive.
-prepare-calibration archive:
-    sh tools/prepare-calibration.sh "{{archive}}"
-
 # Build the C ABI static library from a Nickel keymap (Smart Keymap checkout at cb2f834b).
 keymap source keymap:
     sh tools/build-keymap.sh "{{source}}" "{{keymap}}"
 
-# Cross-build using the prepared SDK calibration and Smart Keymap archives.
+# Cross-build using the prepared Smart Keymap archive.
 build *args:
     sh tools/build.sh {{args}}
 

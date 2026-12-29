@@ -3,10 +3,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 sh tools/check-hal.sh
-# Prepared inputs are local to the checkout; callers can override either archive.
-export CH58X_CLOCK_CALIBRATION_ARCHIVE="${CH58X_CLOCK_CALIBRATION_ARCHIVE:-$PWD/inputs/libch58x_clock_calibration.a}"
+# The generated keymap archive is local to the checkout unless overridden.
 export SMART_KEYMAP_LIB_DIR="${SMART_KEYMAP_LIB_DIR:-$PWD/target/keymap-lib}"
-sh tools/check-calibration.sh "$CH58X_CLOCK_CALIBRATION_ARCHIVE"
 if [ ! -f "$SMART_KEYMAP_LIB_DIR/libsmart_keymap.a" ]; then
     echo "Prepare Smart Keymap first: just keymap /path/to/smart-keymap /path/to/keymap.ncl" >&2
     exit 1

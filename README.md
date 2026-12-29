@@ -11,30 +11,27 @@ Install the Rust toolchain specified in `rust-toolchain.toml`
 (including its target and LLVM tools), just, Python 3, Git and Nickel 1.16.0.
 
 Prepare the HAL from a checkout containing revision
-`b1a5d4d476877a4bb2321aaded5d0c3f857b0561`.
+`73633ddfae314e130842968a9610e7aca6ba7840`.
 Generate the Smart Keymap static library from revision
 `cb2f834b5494dce978b28b0d17ba7382347022da` of Smart Keymap.
 Both source checkouts must be clean at their pinned revisions.
 
 Prepare the local input files once, using authorized source checkouts
-and an archive matching the SHA-256 in the next section.
+and a Nickel keymap.
 The source locations are not part of the firmware configuration:
 
 ```sh
 just prepare-hal /path/to/ch58x-hal
-just prepare-calibration /path/to/libch58x_clock_calibration.a
 just keymap /path/to/smart-keymap /path/to/keymap.ncl
 just build --offline
 just test
 ```
 
-The build uses `deps/ch58x-hal`, `inputs/libch58x_clock_calibration.a`
-and `target/keymap-lib/libsmart_keymap.a` within the checkout.
+The build uses `deps/ch58x-hal` and
+`target/keymap-lib/libsmart_keymap.a` within the checkout.
 These prepared inputs are ignored by Git.
 To supply a different generated keymap archive directory,
-set `SMART_KEYMAP_LIB_DIR`; the calibrated SDK input can be supplied
-via `CH58X_CLOCK_CALIBRATION_ARCHIVE` instead of installing it locally.
-The calibration hash is checked on each build.
+set `SMART_KEYMAP_LIB_DIR`.
 
 Omit `--offline` when Cargo's cache has not been populated.
 The output is `target/flash/wabble60.bin`, with the ELF alongside it.
@@ -53,19 +50,14 @@ The source and binary dependencies are pinned separately from the application:
 | Input | SHA-256 |
 | --- | --- |
 | WCH V2.10 BLE archive in the pinned HAL | `c9831ca3f2ae8c900f17b8065c6285a03016d371580874aa039ce7f38edac816` |
-| SDK clock calibration archive | `d71566c6965ebed5f4831500ff60efabfc572b6d309a8148234522f78dcb7a79` |
 | Reference Smart Keymap static archive | `6be6438d971ed966820453d76c299ab96a355ad6c50d687dce574a9999be011b` |
 | Reference Nickel board config | `0e7eaa3fdd423ecdfc03faf3e885b6cc866d4edb0c076b741c9d12d649c4d684` |
 | Reference Nickel keymap | `ae39d80d32ed009aabc3e3e978ff5bcee3728b4e6b89c2f4d0b1688960fb53dd` |
 
-The calibration archive contains the WCH SDK's `CH58x_clk.c.obj`
-and `CH58x_sys.c.obj` from the C HID keyboard control,
-compiled with `-DCLK_OSC32K=2`.
-Use an authorized copy of the SDK archive.
-The build refuses other calibration archives because the calibration is part of
-the tested runtime. The SDK and BLE archive retain their respective WCH terms;
-the application license does not grant additional rights to redistribute them.
-Neither binary input is committed here.
+The HAL's Rust internal-oscillator calibration replaces the previous
+SDK calibration archive. It still uses the WCH BLE binary library
+under its own terms; nothing here grants additional redistribution rights.
+The first Rust calibration candidate requires hardware validation.
 
 ## Operation
 
@@ -144,6 +136,6 @@ to that smoke-tested candidate. This is not full hardware qualification.
 `just test` exercises the native Rust modules and Python status decoder.
 The checked-in GitHub Actions workflow runs this command only; it does not
 cross-build. The cross-build can be added to CI when runners have authorized
-access to the pinned HAL and calibration archive and the pinned Smart Keymap
+access to the pinned HAL and the pinned Smart Keymap
 source and Nickel keymap. Use the same `just prepare-hal`, `just keymap`,
 and `just build` commands rather than substituting a dummy keymap or BLE stack.
