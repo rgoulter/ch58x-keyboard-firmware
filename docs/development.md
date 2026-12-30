@@ -38,7 +38,7 @@ This produces `target/flash/wabble60-reference.bin`.
 ## Verify
 
 Run `just check` to format-check the Rust source,
- run host tests and cross-build the default WABBLE-60 configuration.
+ run host tests and cross-build the WABBLE-60 firmware.
 The host tests exercise matrix mapping, debounce, USB control requests,
  reports, transport routing, physical passkey entry and diagnostics.
 
