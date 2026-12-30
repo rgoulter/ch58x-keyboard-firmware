@@ -12,13 +12,15 @@ just build /path/to/keymap.ncl /path/to/board.ncl
 ```
 
 The board filename determines the image name under `target/flash/`.
+Builds share generated board, keymap and Cargo output directories.
+Do not run concurrent builds in the same checkout.
 Alternatively, specify the board with `CH58X_BOARD` and the keymap with
  `SMART_KEYMAP_CUSTOM_KEYMAP`.
 
 The board definition has these fields:
 
 - `cols`, `rows`: arrays of HAL GPIO names (e.g. `"PA4"`).
-  Use distinct pins supported by the device.
+  Use distinct pins supported by the device (PA0–PA15 or PB0–PB23).
 - `key_indices`: one array per column, with one entry per row.
   Each entry is the zero-based Smart Keymap index, or `null` for an unpopulated position.
   The populated indices must cover the keymap exactly, without duplicates.
