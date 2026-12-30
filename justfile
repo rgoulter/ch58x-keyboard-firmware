@@ -26,7 +26,7 @@ test:
     sh tools/test.sh
 
 fmt-check:
-    rustfmt --edition 2021 --check src/main.rs tests/host.rs tests/alternate_board.rs build.rs
+    rustfmt --edition 2021 --check src/main.rs tests/host.rs tests/alternate_board.rs tests/minimal_board.rs build.rs
 
 # Cross-build a non-WABBLE board configuration, then leave the default image ready.
 check-alternate:

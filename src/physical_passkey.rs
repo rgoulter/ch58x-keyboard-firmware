@@ -197,11 +197,11 @@ mod tests {
     fn input_filter_suppresses_every_pairing_edge_then_resumes() {
         let mut g = Gate::default();
         assert!(matches!(
-            g.input(25, true, 0),
+            g.input(DIGITS[0], true, 0),
             InputAction::Key {
-                index: 25,
+                index,
                 pressed: true
-            }
+            } if index == DIGITS[0]
         ));
         entry(&mut g);
         for index in DIGITS[..6].iter().copied() {
@@ -219,21 +219,21 @@ mod tests {
         g.signal(Signal::Finish(7), 6);
         assert!(matches!(g.input(ENTER, false, 7), InputAction::Suppress));
         g.scan(8, false);
-        assert!(matches!(g.input(25, true, 9), InputAction::Suppress));
+        assert!(matches!(g.input(DIGITS[0], true, 9), InputAction::Suppress));
         g.scan(10, true);
         assert!(matches!(
-            g.input(25, true, 11),
+            g.input(DIGITS[0], true, 11),
             InputAction::Key {
-                index: 25,
+                index,
                 pressed: true
-            }
+            } if index == DIGITS[0]
         ));
         assert!(matches!(
-            g.input(25, false, 12),
+            g.input(DIGITS[0], false, 12),
             InputAction::Key {
-                index: 25,
+                index,
                 pressed: false
-            }
+            } if index == DIGITS[0]
         ));
     }
 
@@ -241,18 +241,14 @@ mod tests {
     fn synthetic_leading_zero_correction_and_single_response() {
         let mut g = Gate::default();
         entry(&mut g);
-        for i in [
-            DIGITS[0],
-            DIGITS[1],
-            DIGITS[2],
-            DIGITS[3],
-            DIGITS[4],
-            DIGITS[6],
-            BACKSPACE.unwrap(),
-            DIGITS[5],
-        ] {
+        for i in DIGITS[..5].iter().copied() {
             assert!(g.press(i, 3).is_none());
         }
+        if let Some(backspace) = BACKSPACE {
+            assert!(g.press(DIGITS[6], 3).is_none());
+            assert!(g.press(backspace, 3).is_none());
+        }
+        assert!(g.press(DIGITS[5], 3).is_none());
         let r = g.press(ENTER, 4).unwrap();
         assert_eq!((r.handle, r.status, r.value), (7, 0, 12_345));
         assert!(g.press(ENTER, 5).is_none());
@@ -269,14 +265,16 @@ mod tests {
     fn cancel_and_timeout_never_repeat_or_leak_held_keys() {
         let mut g = Gate::default();
         entry(&mut g);
-        let r = g.press(ESCAPE.unwrap(), 3).unwrap();
-        assert_eq!((r.handle, r.status), (7, FAILED));
-        assert!(g.press(ESCAPE.unwrap(), 4).is_none());
-        g.scan(5, false);
-        assert!(g.suppresses_input());
-        g.scan(6, true);
-        assert!(!g.suppresses_input());
-        entry(&mut g);
+        if let Some(escape) = ESCAPE {
+            let r = g.press(escape, 3).unwrap();
+            assert_eq!((r.handle, r.status), (7, FAILED));
+            assert!(g.press(escape, 4).is_none());
+            g.scan(5, false);
+            assert!(g.suppresses_input());
+            g.scan(6, true);
+            assert!(!g.suppresses_input());
+            entry(&mut g);
+        }
         assert_eq!(g.scan(TIMEOUT, false).unwrap().status, FAILED);
         assert!(g.scan(TIMEOUT + 1, false).is_none());
     }
