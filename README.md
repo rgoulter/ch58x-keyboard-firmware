@@ -14,11 +14,16 @@ devenv shell
 just build
 ```
 
-The firmware currently supports the WABBLE-60 (CH582F).
-The default keymap is `ortho-5x12`
+The example board is the WABBLE-60 (CH582F), with the `ortho-5x12` keymap
  from [smart-keyboard-config](https://github.com/rgoulter/smart-keyboard-config).
-Use `just build KEYMAP_FILE` to select a different 60-key Nickel keymap,
- or set `SMART_KEYMAP_CUSTOM_KEYMAP` to its path.
+For your own board and keymap, pass the Nickel files directly:
+
+```sh
+just build /path/to/my-keymap.ncl /path/to/my-board.ncl
+```
+
+See [board configuration](docs/board-configuration.md) for the matrix and physical passkey mapping.
+Use `just build KEYMAP_FILE` to change the keymap for the example board.
 The build produces an ELF, binary and SHA-256 checksum under `target/flash/`.
 
 Run `just check` to format-check, test and cross-build the firmware.
@@ -31,8 +36,8 @@ USB has priority when it can send keyboard reports.
 Unplug USB to use a paired Bluetooth host.
 
 When the Bluetooth host displays a passkey,
- enter its six digits on the physical number row, including leading zeroes.
-Backspace edits the entry, Escape cancels, and Enter submits it.
+ enter its six digits, including leading zeroes, using the configured physical keys.
+On WABBLE-60 these are the number row, Backspace to edit, Escape to cancel and Enter to submit.
 The passkey expires after 20 seconds;
  these keys are not included in ordinary keyboard reports during entry.
 

@@ -27,18 +27,20 @@ Keymap generation uses a timeout of 300 seconds by default;
 ## Link a prebuilt keymap
 
 Use a directory containing `libsmart_keymap.a` built for `riscv32imac-unknown-none-elf`,
- using the Smart Keymap ABI from the pinned submodule and a 60-key layout.
+ using the Smart Keymap ABI from the pinned submodule and the same key count as the board.
+The archive does not expose its key count for validation.
 
 ```sh
 just build-reference /absolute/path/to/keymap-lib
 ```
 
 This produces `target/flash/wabble60-reference.bin`.
+An optional second argument selects a different board.
 
 ## Verify
 
 Run `just check` to format-check the Rust source,
- run host tests and cross-build the WABBLE-60 firmware.
+ run host tests and cross-build the WABBLE-60 example and a synthetic alternate board.
 The host tests exercise matrix mapping, debounce, USB control requests,
  reports, transport routing, physical passkey entry and diagnostics.
 
