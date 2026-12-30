@@ -1,5 +1,5 @@
 let Pin = std.contract.from_predicate (fun x =>
-  std.is_string x && std.string.is_match "^P[AB]([0-9]|1[0-5]|2[0-3])$" x) in
+  std.is_string x && std.string.is_match "^(PA([0-9]|1[0-5])|PB([0-9]|1[0-9]|2[0-3]))$" x) in
 let Index = std.contract.from_predicate (fun x =>
   std.is_number x && x >= 0 && x <= 65535 && x % 1 == 0) in
 let OptionalIndex = std.contract.from_predicate (fun x =>

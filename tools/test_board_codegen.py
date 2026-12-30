@@ -28,10 +28,18 @@ class BoardCodegenTests(unittest.TestCase):
         self.assertIn("BACKSPACE: Option<u16> = None", result.stdout)
         self.assertIn("ESCAPE: Option<u16> = None", result.stdout)
 
+    def test_pin_range_boundaries(self):
+        for pin in ["PA0", "PA15", "PB0", "PB23"]:
+            with self.subTest(pin=pin):
+                result = self.generate(BOARD.replace('"PB7"', f'"{pin}"'))
+                self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_rejects_invalid_configurations(self):
         cases = {
             "duplicate GPIO": BOARD.replace('"PB7"', '"PA4"'),
             "invalid GPIO": BOARD.replace('"PB7"', '"PB99"'),
+            "invalid PA range": BOARD.replace('"PB7"', '"PA16"'),
+            "invalid PB range": BOARD.replace('"PB7"', '"PB24"'),
             "wrong row count": BOARD.replace("[1, 0, null, null]", "[1, 0, null]"),
             "duplicate key": BOARD.replace("[12, 11, 10, 9]", "[12, 11, 10, 8]"),
             "out of range key": BOARD.replace("[12, 11, 10, 9]", "[13, 11, 10, 9]"),
