@@ -17,8 +17,9 @@ just build
 
 The build defaults to the WABBLE-60 (CH582F) and the `ortho-5x12` keymap
  from [smart-keyboard-config](https://github.com/rgoulter/smart-keyboard-config).
-Use `just build KEYMAP_FILE` to select a different 60-key Nickel keymap,
- or set `SMART_KEYMAP_CUSTOM_KEYMAP` to its path.
+Use `just build KEYMAP_FILE` to select a different keymap.
+Use `just build KEYMAP_FILE BOARD_FILE` for a different board;
+ see [board configuration](docs/board-configuration.md).
 The build produces an ELF, binary and SHA-256 checksum under `target/flash/`.
 
 Run `just check` to format-check, test and cross-build the firmware.
