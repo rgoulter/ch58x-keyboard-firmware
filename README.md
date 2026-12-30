@@ -1,9 +1,8 @@
 # CH58x keyboard firmware
 
-Dual-mode USB and BLE firmware for WABBLE-60 (CH582F).
-It uses Smart Keymap for key behavior, a local pinned CH58x HAL,
-and WCH's V2.10 BLE stack.
-This repository contains the firmware application, not a copy of the HAL or SDK.
+Keyboard firmware for the CH58x MCU, supporting dual mode connectivity (BLE, USB).
+
+It uses [Smart Keymap](https://github.com/rgoulter/smart-keymap) for key behavior.
 
 ## Build
 
