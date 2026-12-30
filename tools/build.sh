@@ -4,6 +4,11 @@ set -eu
 cd "$(dirname "$0")/.."
 library_directory="${1:?provide the Smart Keymap archive directory}"
 name="${2:?provide the image name}"
+board_file="${3:?provide a board file}"
+mkdir -p target/board
+sh tools/generate-board.sh "$board_file" target/board
+BOARD_RS="$(realpath target/board/board.rs)"
+export BOARD_RS
 if [ ! -f "$library_directory/libsmart_keymap.a" ]; then
     printf 'No Smart Keymap library in %s\n' "$library_directory" >&2
     exit 1

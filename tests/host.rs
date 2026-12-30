@@ -11,6 +11,8 @@ mod full_route;
 mod isr_cell;
 #[path = "../src/keymap.rs"]
 mod keymap;
+#[path = "../src/matrix.rs"]
+mod matrix;
 #[path = "../src/physical_passkey.rs"]
 mod physical_passkey;
 #[path = "../src/route.rs"]
@@ -20,5 +22,14 @@ mod route;
 mod transport_policy;
 #[path = "../src/usb_proto.rs"]
 mod usb_proto;
-#[path = "../src/wabble.rs"]
-mod wabble;
+
+#[test]
+fn wabble60_matrix_matches_physical_layout() {
+    for c in 0..8 {
+        for r in 0..8 {
+            let i = c * 8 + r;
+            let expected = (i < 60).then_some(i % 5 * 12 + i / 5);
+            assert_eq!(matrix::key_index(c, r), expected);
+        }
+    }
+}

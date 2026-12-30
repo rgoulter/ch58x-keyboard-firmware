@@ -1,21 +1,18 @@
-//! WABBLE-60 col-to-row scan, row-major physical keymap indices.
+//! Matrix mapping and debounce.
 
-pub const KEYS: usize = 60;
-pub const ROWS: usize = 8;
-pub const COLS: usize = 8;
+include!(env!("BOARD_RS"));
 
 pub const fn key_index(col: usize, row: usize) -> Option<usize> {
-    let columnwise = col * ROWS + row;
-    if col >= COLS || row >= ROWS || columnwise >= KEYS {
+    if col >= COLS || row >= ROWS {
         None
     } else {
-        Some(columnwise % 5 * 12 + columnwise / 5)
+        KEY_INDICES[col][row]
     }
 }
 
 pub struct Debouncer {
-    stable: [bool; 60],
-    prior: [bool; 60],
+    stable: [bool; KEYS],
+    prior: [bool; KEYS],
 }
 
 impl Default for Debouncer {
@@ -58,9 +55,8 @@ mod tests {
             }
         }
         assert!(seen.iter().all(|&x| x));
-        assert_eq!(key_index(0, 7), Some(25));
-        assert_eq!(key_index(7, 3), Some(59));
-        assert_eq!(key_index(7, 4), None);
+        assert_eq!(key_index(COLS, 0), None);
+        assert_eq!(key_index(0, ROWS), None);
     }
 
     #[test]
@@ -69,9 +65,9 @@ mod tests {
         let mut raw = [false; KEYS];
         let mut events = Vec::new();
         for pressed in [true, false, true, true, true, false, false] {
-            raw[25] = pressed;
+            raw[0] = pressed;
             d.update(&raw, |i, level| events.push((i, level)));
         }
-        assert_eq!(events, vec![(25, true), (25, false)]);
+        assert_eq!(events, vec![(0, true), (0, false)]);
     }
 }

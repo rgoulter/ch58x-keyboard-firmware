@@ -1,4 +1,4 @@
-//! WABBLE-60 USB and Bluetooth keyboard firmware.
+//! CH58x USB and Bluetooth keyboard firmware.
 #![no_std]
 #![no_main]
 
@@ -27,7 +27,8 @@ mod transport_policy;
 mod usb;
 mod usb_hw;
 mod usb_proto;
-mod wabble;
+#[macro_use]
+mod matrix;
 
 #[path = "ble/battservice.rs"]
 mod battservice;
@@ -61,26 +62,7 @@ fn main() -> ! {
         battservice::batt_init();
     }
     hidkbd::diagnostics::reached(hidkbd::diagnostics::SERVICES);
-    let mut cols = [
-        Output::new(p.PA4, Level::Low, OutputDrive::_5mA).degrade(),
-        Output::new(p.PA5, Level::Low, OutputDrive::_5mA).degrade(),
-        Output::new(p.PA15, Level::Low, OutputDrive::_5mA).degrade(),
-        Output::new(p.PA14, Level::Low, OutputDrive::_5mA).degrade(),
-        Output::new(p.PA13, Level::Low, OutputDrive::_5mA).degrade(),
-        Output::new(p.PA12, Level::Low, OutputDrive::_5mA).degrade(),
-        Output::new(p.PA11, Level::Low, OutputDrive::_5mA).degrade(),
-        Output::new(p.PA10, Level::Low, OutputDrive::_5mA).degrade(),
-    ];
-    let rows = [
-        Input::new(p.PA8, Pull::Down).degrade(),
-        Input::new(p.PA9, Pull::Down).degrade(),
-        Input::new(p.PB15, Pull::Down).degrade(),
-        Input::new(p.PB14, Pull::Down).degrade(),
-        Input::new(p.PB13, Pull::Down).degrade(),
-        Input::new(p.PB12, Pull::Down).degrade(),
-        Input::new(p.PB7, Pull::Down).degrade(),
-        Input::new(p.PB4, Pull::Down).degrade(),
-    ];
+    let (mut cols, rows) = matrix_pins!(p);
     unsafe {
         keymap::keymap_init();
         keymap::keymap_set_ms_per_tick(5);
@@ -95,7 +77,7 @@ fn main() -> ! {
     let mut interval_update = conn_interval::IntervalUpdate::default();
     let mut last_poll = 0;
     let mut router = full_route::Router::default();
-    let mut debouncer = wabble::Debouncer::default();
+    let mut debouncer = matrix::Debouncer::default();
     let mut report = keymap::KeymapReport::default();
     let mut gate = hidkbd::physical_passkey::Gate::default();
 
@@ -160,12 +142,12 @@ fn main() -> ! {
             },
         ];
         {
-            let mut raw = [false; wabble::KEYS];
+            let mut raw = [false; matrix::KEYS];
             for (c, col) in cols.iter_mut().enumerate() {
                 col.set_high();
                 hal::delay_us(5);
                 for (r, row) in rows.iter().enumerate() {
-                    if let Some(index) = wabble::key_index(c, r) {
+                    if let Some(index) = matrix::key_index(c, r) {
                         raw[index] = row.is_high();
                     }
                 }

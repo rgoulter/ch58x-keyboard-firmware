@@ -130,20 +130,21 @@ impl Gate {
         else {
             return None;
         };
-        let action = match index {
-            1..=10 if *digits < 6 => {
-                let digit = if index == 10 { 0 } else { index };
-                *value = *value * 10 + u32::from(digit);
+        use crate::matrix::{BACKSPACE, DIGITS, ENTER, ESCAPE};
+        let digit = DIGITS.iter().position(|&key| key == index);
+        let action = match digit {
+            Some(digit) if *digits < 6 => {
+                *value = *value * 10 + digit as u32;
                 *digits += 1;
                 None
             }
-            23 if *digits != 0 => {
+            _ if BACKSPACE == Some(index) && *digits != 0 => {
                 *digits -= 1;
                 *value /= 10;
                 None
             }
-            24 => Some((FAILED, 0)),
-            55 if *digits == 6 => Some((0, *value)),
+            _ if ESCAPE == Some(index) => Some((FAILED, 0)),
+            _ if index == ENTER && *digits == 6 => Some((0, *value)),
             _ => None,
         };
         let (status, value) = action?;
@@ -177,6 +178,7 @@ pub use callback::{put, take};
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::matrix::{BACKSPACE, DIGITS, ENTER, ESCAPE};
     fn entry(g: &mut Gate) {
         assert!(g
             .signal(
@@ -188,7 +190,7 @@ mod tests {
             )
             .is_none());
         assert!(g.suppresses_input());
-        assert!(g.press(1, 1).is_none(), "held keys at entry must be ignored");
+        assert!(g.press(DIGITS[1], 1).is_none(), "held keys at entry must be ignored");
         g.scan(2, true);
     }
     #[test]
@@ -202,12 +204,12 @@ mod tests {
             }
         ));
         entry(&mut g);
-        for index in [10, 1, 2, 3, 4, 5] {
+        for index in DIGITS[..6].iter().copied() {
             assert!(matches!(g.input(index, true, 3), InputAction::Suppress));
             assert!(matches!(g.input(index, false, 4), InputAction::Suppress));
         }
         assert!(matches!(
-            g.input(55, true, 5),
+            g.input(ENTER, true, 5),
             InputAction::Response(Response {
                 handle: 7,
                 status: 0,
@@ -215,7 +217,7 @@ mod tests {
             })
         ));
         g.signal(Signal::Finish(7), 6);
-        assert!(matches!(g.input(55, false, 7), InputAction::Suppress));
+        assert!(matches!(g.input(ENTER, false, 7), InputAction::Suppress));
         g.scan(8, false);
         assert!(matches!(g.input(25, true, 9), InputAction::Suppress));
         g.scan(10, true);
@@ -239,12 +241,21 @@ mod tests {
     fn synthetic_leading_zero_correction_and_single_response() {
         let mut g = Gate::default();
         entry(&mut g);
-        for i in [10, 1, 2, 3, 4, 6, 23, 5] {
+        for i in [
+            DIGITS[0],
+            DIGITS[1],
+            DIGITS[2],
+            DIGITS[3],
+            DIGITS[4],
+            DIGITS[6],
+            BACKSPACE.unwrap(),
+            DIGITS[5],
+        ] {
             assert!(g.press(i, 3).is_none());
         }
-        let r = g.press(55, 4).unwrap();
+        let r = g.press(ENTER, 4).unwrap();
         assert_eq!((r.handle, r.status, r.value), (7, 0, 12_345));
-        assert!(g.press(55, 5).is_none());
+        assert!(g.press(ENTER, 5).is_none());
         assert!(g.suppresses_input());
         g.signal(Signal::Finish(8), 6);
         assert!(g.suppresses_input());
@@ -258,9 +269,9 @@ mod tests {
     fn cancel_and_timeout_never_repeat_or_leak_held_keys() {
         let mut g = Gate::default();
         entry(&mut g);
-        let r = g.press(24, 3).unwrap();
+        let r = g.press(ESCAPE.unwrap(), 3).unwrap();
         assert_eq!((r.handle, r.status), (7, FAILED));
-        assert!(g.press(24, 4).is_none());
+        assert!(g.press(ESCAPE.unwrap(), 4).is_none());
         g.scan(5, false);
         assert!(g.suppresses_input());
         g.scan(6, true);
@@ -273,11 +284,11 @@ mod tests {
     fn enter_requires_six_digits_and_completion_timeout_drains() {
         let mut g = Gate::default();
         entry(&mut g);
-        assert!(g.press(55, 3).is_none());
+        assert!(g.press(ENTER, 3).is_none());
         for _ in 0..6 {
-            g.press(1, 3);
+            g.press(DIGITS[1], 3);
         }
-        assert!(g.press(55, 4).is_some());
+        assert!(g.press(ENTER, 4).is_some());
         assert!(g.scan(4 + WAIT_COMPLETE, false).is_none());
         assert!(g.suppresses_input());
         g.scan(5 + WAIT_COMPLETE, true);
