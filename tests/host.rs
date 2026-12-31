@@ -33,3 +33,11 @@ fn wabble60_matrix_matches_physical_layout() {
         }
     }
 }
+
+#[test]
+fn wabble60_passkey_positions_match_physical_layout() {
+    assert_eq!(matrix::DIGITS, [10, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    assert_eq!(matrix::ENTER, 55);
+    assert_eq!(matrix::BACKSPACE, Some(23));
+    assert_eq!(matrix::ESCAPE, Some(24));
+}
