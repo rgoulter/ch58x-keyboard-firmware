@@ -21,14 +21,35 @@ The board definition has these fields:
 
 - `cols`, `rows`: arrays of HAL GPIO names (e.g. `"PA4"`).
   Use distinct pins supported by the device (PA0–PA15 or PB0–PB23).
-- `key_indices`: one array per column, with one entry per row.
-  Each entry is the zero-based Smart Keymap index, or `null` for an unpopulated position.
-  The populated indices must cover the keymap exactly, without duplicates.
+- `keymap_index_for_key`: a function taking `{ column_index, row_index }`,
+  both zero-based electrical coordinates.
+  Return `'Key index` for a zero-based Smart Keymap index, or `'NoKey` for an unpopulated position.
+  Alternatively, use `key_indices`, an explicit array per electrical column
+  with one entry per row (numeric index or `null`, as in previous board definitions).
+  Define one mapping, not both.
 - `passkey.digits`: ten distinct physical indices, ordered from digit 0 through 9.
 - `passkey.enter`: physical index for submitting the passkey.
 - `passkey.backspace`, `passkey.escape`: optional physical indices for editing and cancelling;
   omit them or specify `null` if unavailable.
 
+Use the importable [board contract](../ncl/board-contract.ncl) to check a board's fields:
+
+```nickel
+let C = import "board-contract.ncl" in
+{
+  # ...
+} | C.Board
+```
+
+The build tools add the firmware's `ncl/` directory to the Nickel import path,
+including when the board file lives outside the checkout.
+For a rectangular physical layout, compute key indices and passkey positions
+from physical coordinates rather than maintaining a table of numbers.
+[WABBLE-60](../ncl/boards/wabble60.ncl) shows how an 8×8 electrical matrix
+maps to a 5×12 physical layout.
+
+The generator checks matrix dimensions, distinct pins, and requires the populated
+indices to cover the keymap exactly, without duplicates.
 All passkey indices must be distinct and present in the matrix.
 Passkey entry ignores keymap layers.
 The matrix and keymap must have the same key count.
