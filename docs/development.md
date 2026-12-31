@@ -3,8 +3,9 @@
 ## Dependencies
 
 Cargo resolves the pinned ch58x-hal revision.
-Git submodules pin Smart Keymap and smart-keyboard-config;
- initialize the direct submodules with `git submodule update --init`.
+A Git submodule pins Smart Keymap;
+ initialize it with `git submodule update --init`.
+The included example keymap requires no other configuration repository.
 The build links the WCH BLE archive supplied by the HAL;
  see the HAL vendor notices for license and use restrictions.
 The application does not require a separate SDK clock calibration archive.
