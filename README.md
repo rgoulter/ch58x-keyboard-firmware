@@ -6,7 +6,7 @@ It uses [Smart Keymap](https://github.com/rgoulter/smart-keymap) for key behavio
 
 ## Build
 
-Initialize the submodules and enter the development environment with [devenv](https://devenv.sh/).
+Initialize the Smart Keymap submodule and enter the development environment with [devenv](https://devenv.sh/).
 
 ```sh
 git submodule update --init
@@ -14,8 +14,11 @@ devenv shell
 just build
 ```
 
-The example board is the WABBLE-60 (CH582F), with the `ortho-5x12` keymap
- from [smart-keyboard-config](https://github.com/rgoulter/smart-keyboard-config).
+The example board is the WABBLE-60 (CH582F), with the simple QWERTY
+ [`ortho-5x12-qwerty` keymap](ncl/keymaps/ortho-5x12-qwerty.ncl) included here.
+Hold the fourth key of the bottom row to access the function layer.
+[Smart Keyboard Config](https://github.com/rgoulter/smart-keyboard-config) is an example
+ of a separate repository containing custom keymaps.
 For your own board and keymap, pass the Nickel files directly:
 
 ```sh

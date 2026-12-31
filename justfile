@@ -1,6 +1,6 @@
 set shell := ["sh", "-eu", "-c"]
 
-keymap_path := env_var_or_default("SMART_KEYMAP_CUSTOM_KEYMAP", "submodules/smart-keyboard-config/keymaps/ortho-5x12/keymap.ncl")
+keymap_path := env_var_or_default("SMART_KEYMAP_CUSTOM_KEYMAP", "ncl/keymaps/ortho-5x12-qwerty.ncl")
 board_path := env_var_or_default("CH58X_BOARD", "ncl/boards/wabble60.ncl")
 keymap_lib := justfile_directory() + "/target/keymap/riscv32imac-unknown-none-elf/release"
 
