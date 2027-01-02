@@ -4,6 +4,21 @@ Keyboard firmware for the CH58x MCU, supporting dual mode connectivity (BLE, USB
 
 It uses [Smart Keymap](https://github.com/rgoulter/smart-keymap) for key behavior.
 
+## Features
+
+- USB HID keyboard and Bluetooth Low Energy (HID over GATT) keyboard.
+- Automatic transport selection, with USB taking priority when it can send reports.
+- Bluetooth passkey entry using the keyboard, and persistent bonding across resets.
+- A [USB diagnostic interface](docs/usb-diagnostics.md) for connection and pairing status.
+- Custom board definitions and Nickel keymaps.
+
+## Keyboards
+
+[WABBLE-60](https://github.com/rgoulter/keyboard-labs#wabble-60-5x12-ortholinear-ble-risc-v-powered-adaptation-of-peejs-lumberjack-pcb),
+ a 5 × 12 ortholinear keyboard using the CH582F.
+
+<img src="https://raw.githubusercontent.com/rgoulter/keyboard-labs/master/docs/images/keyboards/wabble-60/wabble-60.JPG" alt="WABBLE-60" width="600" />
+
 ## Build
 
 Initialize the Smart Keymap submodule and enter the development environment with [devenv](https://devenv.sh/).
