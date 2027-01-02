@@ -32,4 +32,12 @@ BOARD_RS="$(realpath target/host-tests/minimal/board.rs)" \
         tests/minimal_board.rs
 target/host-tests/minimal/host
 
+rustc \
+    --edition=2021 \
+    --test \
+    --cfg 'feature="ble-battery-service"' \
+    --emit link=target/host-tests/scan-response-battery-service \
+    src/ble/scan_response.rs
+target/host-tests/scan-response-battery-service
+
 python3 -m unittest discover -s tools -p 'test_*.py'

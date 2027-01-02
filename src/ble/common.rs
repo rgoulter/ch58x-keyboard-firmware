@@ -12,11 +12,13 @@ use ch58x_hal as hal;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::channel::Channel;
 use hal::ble::ffi::{
-    GAP_ADTYPE_16BIT_MORE, GAP_ADTYPE_APPEARANCE, GAP_ADTYPE_FLAGS, GAP_ADTYPE_FLAGS_BREDR_NOT_SUPPORTED,
-    GAP_ADTYPE_FLAGS_LIMITED, GAP_ADTYPE_LOCAL_NAME_COMPLETE, GAP_ADTYPE_POWER_LEVEL,
-    GAP_ADTYPE_SLAVE_CONN_INTERVAL_RANGE,
+    GAP_ADTYPE_APPEARANCE, GAP_ADTYPE_FLAGS, GAP_ADTYPE_FLAGS_BREDR_NOT_SUPPORTED, GAP_ADTYPE_FLAGS_LIMITED,
+    GAP_ADTYPE_LOCAL_NAME_COMPLETE,
 };
-use hal::ble::gatt_uuid;
+
+#[path = "scan_response.rs"]
+mod scan_response;
+pub use scan_response::{DEFAULT_DESIRED_MAX_CONN_INTERVAL, DEFAULT_DESIRED_MIN_CONN_INTERVAL, SCAN_RSP_DATA};
 
 pub const fn lo_u16(x: u16) -> u8 {
     (x & 0xff) as u8
@@ -30,8 +32,6 @@ pub const fn hi_u16(x: u16) -> u8 {
 // ---------------------------------------------------------------------------
 
 /// C hidkbd.c defaults (units of 1.25 ms / 10 ms)
-pub const DEFAULT_DESIRED_MIN_CONN_INTERVAL: u16 = 8;
-pub const DEFAULT_DESIRED_MAX_CONN_INTERVAL: u16 = 8;
 pub const DEFAULT_DESIRED_SLAVE_LATENCY: u16 = 0;
 pub const DEFAULT_DESIRED_CONN_TIMEOUT: u16 = 500;
 
@@ -68,29 +68,6 @@ pub enum AppEvent {
 }
 
 pub static APP_CHANNEL: Channel<CriticalSectionRawMutex, AppEvent, 8> = Channel::new();
-
-// ---------------------------------------------------------------------------
-// Scan response data.
-// ---------------------------------------------------------------------------
-
-pub static SCAN_RSP_DATA: &[u8] = &[
-    0x05,
-    GAP_ADTYPE_SLAVE_CONN_INTERVAL_RANGE,
-    lo_u16(DEFAULT_DESIRED_MIN_CONN_INTERVAL),
-    hi_u16(DEFAULT_DESIRED_MIN_CONN_INTERVAL),
-    lo_u16(DEFAULT_DESIRED_MAX_CONN_INTERVAL),
-    hi_u16(DEFAULT_DESIRED_MAX_CONN_INTERVAL),
-    // HID and Battery service UUIDs.
-    0x05,
-    GAP_ADTYPE_16BIT_MORE,
-    lo_u16(gatt_uuid::HID_SERV_UUID),
-    hi_u16(gatt_uuid::HID_SERV_UUID),
-    lo_u16(gatt_uuid::BATT_SERV_UUID),
-    hi_u16(gatt_uuid::BATT_SERV_UUID),
-    0x02,
-    GAP_ADTYPE_POWER_LEVEL,
-    0,
-];
 
 // ---------------------------------------------------------------------------
 // Primary AD — port of C `advertData` in hidkbd.c

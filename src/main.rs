@@ -32,6 +32,7 @@ mod usb_proto;
 #[macro_use]
 mod matrix;
 
+#[cfg(feature = "ble-battery-service")]
 #[path = "ble/battservice.rs"]
 mod battservice;
 #[path = "ble/devinfo.rs"]
@@ -61,6 +62,7 @@ fn main() -> ! {
         hidkbd::common_init();
         devinfo::devinfo_init();
         hidkbdservice::hid_init();
+        #[cfg(feature = "ble-battery-service")]
         battservice::batt_init();
     }
     diagnostics::DIAGNOSTICS.reached(diagnostics::SERVICES);

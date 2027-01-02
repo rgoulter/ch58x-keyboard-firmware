@@ -17,6 +17,8 @@ mod matrix;
 mod physical_passkey;
 #[path = "../src/route.rs"]
 mod route;
+#[path = "../src/ble/scan_response.rs"]
+mod scan_response;
 #[path = "../src/status_report.rs"]
 mod status_report;
 #[path = "../src/transport_policy/mod.rs"]

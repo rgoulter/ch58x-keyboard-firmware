@@ -42,8 +42,10 @@ An optional second argument selects a different board.
 
 Run `just check` to format-check the Rust source,
  run host tests and cross-build the WABBLE-60 example and a synthetic alternate board.
+The WABBLE-60 example is built with and without the `ble-battery-service` feature,
+ leaving the default image under `target/flash/`.
 The host tests exercise matrix mapping, debounce, USB control requests,
- reports, transport routing, physical passkey entry and diagnostics.
+ reports, transport routing, physical passkey entry, diagnostics and BLE scan response data.
 
 On hardware, pair with a Bluetooth host and confirm ordinary typing,
  reconnect and USB-to-BLE-to-USB handoff.

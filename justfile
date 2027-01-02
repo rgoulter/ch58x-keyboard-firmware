@@ -12,14 +12,14 @@ keymap keymap_file=keymap_path:
     sh tools/build-keymap.sh {{quote(keymap_file)}}
 
 # Build dual-mode keyboard firmware.
-build keymap_file=keymap_path board_file=board_path:
+build keymap_file=keymap_path board_file=board_path features="":
     sh tools/check-key-count.sh {{quote(board_file)}} {{quote(keymap_file)}}
     sh tools/build-keymap.sh {{quote(keymap_file)}}
-    sh tools/build.sh {{quote(keymap_lib)}} "$(basename {{quote(board_file)}} .ncl)" {{quote(board_file)}}
+    sh tools/build.sh {{quote(keymap_lib)}} "$(basename {{quote(board_file)}} .ncl)" {{quote(board_file)}} {{quote(features)}}
 
 # Build against an existing Smart Keymap library.
-build-reference library_directory board_file=board_path:
-    sh tools/build.sh {{quote(library_directory)}} "$(basename {{quote(board_file)}} .ncl)-reference" {{quote(board_file)}}
+build-reference library_directory board_file=board_path features="":
+    sh tools/build.sh {{quote(library_directory)}} "$(basename {{quote(board_file)}} .ncl)-reference" {{quote(board_file)}} {{quote(features)}}
 
 # Exercise transport routing, matrix mapping, passkey handling, USB requests and diagnostics.
 test:
@@ -32,7 +32,11 @@ fmt-check:
 check-alternate:
     just build tests/alternate-keymap.ncl tests/alternate-board.ncl
 
-check: fmt-check test check-alternate build
+# Cross-build with the optional Battery Service enabled.
+check-battery-service:
+    just build {{quote(keymap_path)}} {{quote(board_path)}} ble-battery-service
+
+check: fmt-check test check-alternate check-battery-service build
 
 # Read the vendor USB diagnostic interface (Linux).
 status:

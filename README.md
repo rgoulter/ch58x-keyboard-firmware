@@ -44,6 +44,13 @@ See [board configuration](docs/board-configuration.md) for the matrix and physic
 Use `just build KEYMAP_FILE` to change the keymap for the example board.
 The build produces an ELF, binary and SHA-256 checksum under `target/flash/`.
 
+The BLE Battery Service is disabled by default.
+To enable the placeholder Battery Service, build with the `ble-battery-service` Cargo feature:
+
+```sh
+just build ncl/keymaps/ortho-5x12-qwerty.ncl ncl/boards/wabble60.ncl ble-battery-service
+```
+
 Run `just check` to format-check, test and cross-build the firmware.
 For offline builds, local HAL development and prebuilt keymap libraries,
  see the [development notes](docs/development.md).
@@ -78,7 +85,8 @@ Do not erase data flash for an ordinary firmware update,
 - Only keyboard reports are sent over USB and BLE.
   The BLE HID service advertises mouse and consumer control reports,
    but the firmware does not send them or custom Smart Keymap reports.
-- The BLE Battery Service reports a fixed 100% rather than measuring the battery charge.
+- Battery charge measurement is not implemented.
+  The optional BLE Battery Service reports a fixed 100% when enabled.
 - A single Bluetooth profile is supported, without explicit host selection.
 - The USB driver does not distinguish a suspended host from a disconnected cable.
 
