@@ -17,6 +17,11 @@ fi
 cd submodules/smart-keymap
 SMART_KEYMAP_NICKEL_TIMEOUT_SECS="${SMART_KEYMAP_NICKEL_TIMEOUT_SECS:-300}" \
     SMART_KEYMAP_CUSTOM_KEYMAP="$keymap_file" \
-    cargo build --release --locked -j1 --package smart_keymap \
-    --target riscv32imac-unknown-none-elf --no-default-features \
-    --target-dir "$root/target/keymap"
+    cargo build \
+        --release \
+        --locked \
+        --jobs 1 \
+        --package smart_keymap \
+        --target riscv32imac-unknown-none-elf \
+        --no-default-features \
+        --target-dir "$root/target/keymap"
