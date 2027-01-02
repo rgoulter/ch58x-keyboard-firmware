@@ -86,23 +86,60 @@ pub const PROD_DESCR: [u8; 12] = [
 // the eight-byte keyboard input reports.
 #[rustfmt::skip]
 pub const KEY_REP_DESC: [u8; 62] = [
-    0x05, 0x01, 0x09, 0x06, 0xA1, 0x01, 0x05, 0x07, 0x19, 0xe0, 0x29, 0xe7, 0x15, 0x00, 0x25,
-    0x01, 0x75, 0x01, 0x95, 0x08, 0x81, 0x02, 0x95, 0x01, 0x75, 0x08, 0x81, 0x01, 0x95, 0x03,
-    0x75, 0x01, 0x05, 0x08, 0x19, 0x01, 0x29, 0x03, 0x91, 0x02, 0x95, 0x05, 0x75, 0x01, 0x91,
-    0x01, 0x95, 0x06, 0x75, 0x08, 0x26, 0xff, 0x00, 0x05, 0x07, 0x19, 0x00, 0x29, 0x91, 0x81,
-    0x00, 0xC0
+    0x05, 0x01,                      // Usage Page (Generic Desktop)
+    0x09, 0x06,                      // Usage (Keyboard)
+    0xa1, 0x01,                      // Collection (Application)
+
+        0x05, 0x07,                  // Usage Page (Keyboard)
+        0x19, 0xe0,                  // Usage Minimum (Left Control)
+        0x29, 0xe7,                  // Usage Maximum (Right GUI)
+        0x15, 0x00,                  // Logical Minimum (0)
+        0x25, 0x01,                  // Logical Maximum (1)
+        0x75, 0x01,                  // Report Size (1)
+        0x95, 0x08,                  // Report Count (8)
+        0x81, 0x02,                  // Input (Data, Variable, Absolute)
+
+        0x95, 0x01,                  // Report Count (1)
+        0x75, 0x08,                  // Report Size (8)
+        0x81, 0x01,                  // Input (Constant)
+
+        0x95, 0x03,                  // Report Count (3)
+        0x75, 0x01,                  // Report Size (1)
+        0x05, 0x08,                  // Usage Page (LEDs)
+        0x19, 0x01,                  // Usage Minimum (Num Lock)
+        0x29, 0x03,                  // Usage Maximum (Scroll Lock)
+        0x91, 0x02,                  // Output (Data, Variable, Absolute)
+
+        0x95, 0x05,                  // Report Count (5)
+        0x75, 0x01,                  // Report Size (1)
+        0x91, 0x01,                  // Output (Constant)
+
+        0x95, 0x06,                  // Report Count (6)
+        0x75, 0x08,                  // Report Size (8)
+        0x26, 0xff, 0x00,            // Logical Maximum (255)
+        0x05, 0x07,                  // Usage Page (Keyboard)
+        0x19, 0x00,                  // Usage Minimum (0)
+        0x29, 0x91,                  // Usage Maximum (145)
+        0x81, 0x00,                  // Input (Data, Array, Absolute)
+
+    0xc0,                            // End Collection
 ];
 
 // Read-only vendor-defined status feature report.
 #[rustfmt::skip]
 pub const STATUS_REP_DESC: [u8; 21] = [
-    0x06, 0x00, 0xff, // Vendor-defined usage page.
-    0x09, 0x01, 0xa1, 0x01, // Application collection.
-    0x09, 0x02, // Status.
-    0x15, 0x00, 0x26, 0xff, 0x00, // Logical range 0..255.
-    0x75, 0x08, 0x95, 0x20, // 32 bytes.
-    0xb1, 0x02, // Feature, Data/Variable/Absolute.
-    0xc0,
+    0x06, 0x00, 0xff,                // Usage Page (Vendor-defined)
+    0x09, 0x01,                      // Usage (1)
+    0xa1, 0x01,                      // Collection (Application)
+
+        0x09, 0x02,                  // Usage (Status)
+        0x15, 0x00,                  // Logical Minimum (0)
+        0x26, 0xff, 0x00,            // Logical Maximum (255)
+        0x75, 0x08,                  // Report Size (8)
+        0x95, 0x20,                  // Report Count (32)
+        0xb1, 0x02,                  // Feature (Data, Variable, Absolute)
+
+    0xc0,                            // End Collection
 ];
 
 // Offset 18 marks the start of the keyboard HID class descriptor
