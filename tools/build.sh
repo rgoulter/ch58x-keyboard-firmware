@@ -16,7 +16,12 @@ fi
 SMART_KEYMAP_LIB_DIR=$(realpath "$library_directory")
 export SMART_KEYMAP_LIB_DIR
 
-cargo build --release --locked --bin dual-mode-keyboard -j1
+cargo build \
+    --release \
+    --locked \
+    --bin dual-mode-keyboard \
+    --jobs 1
+
 target=riscv32imac-unknown-none-elf
 host=$(rustc -Vv | sed -n 's/^host: //p')
 llvm_objcopy="$(rustc --print sysroot)/lib/rustlib/$host/bin/llvm-objcopy"
