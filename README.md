@@ -6,7 +6,7 @@ It uses [Smart Keymap](https://github.com/rgoulter/smart-keymap) for key behavio
 
 ## Features
 
-- USB HID keyboard and Bluetooth Low Energy (HID over GATT) keyboard.
+- USB HID and Bluetooth Low Energy (HID over GATT) keyboard, mouse and consumer control reports.
 - Automatic transport selection, with USB taking priority when it can send reports.
 - Bluetooth passkey entry using the keyboard, and persistent bonding across resets.
 - A [USB diagnostic interface](docs/usb-diagnostics.md) for connection and pairing status.
@@ -82,9 +82,8 @@ Do not erase data flash for an ordinary firmware update,
 
 ## Limitations
 
-- Only keyboard reports are sent over USB and BLE.
-  The BLE HID service advertises mouse and consumer control reports,
-   but the firmware does not send them or custom Smart Keymap reports.
+- USB boot protocol supports keyboard input only.
+- Custom Smart Keymap reports are not exposed.
 - Battery charge measurement is not implemented.
   The optional BLE Battery Service reports a fixed 100% when enabled.
 - A single Bluetooth profile is supported, without explicit host selection.

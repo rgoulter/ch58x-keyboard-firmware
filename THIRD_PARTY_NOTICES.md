@@ -18,7 +18,7 @@ The Rust files adapt their behavior and are not verbatim copies.
 | `src/ble/{common,hidkbd,scan_response}.rs` | [`APP/hidkbd.c`](https://github.com/openwch/ch583/blob/8c44e4d8ee2753bfb25c9d834dfa0b5c840d100d/EVT/EXAM/BLE/HID_Keyboard/APP/hidkbd.c), [`Profile/hiddev.c`](https://github.com/openwch/ch583/blob/8c44e4d8ee2753bfb25c9d834dfa0b5c840d100d/EVT/EXAM/BLE/HID_Keyboard/Profile/hiddev.c) |
 | `src/ble/battservice.rs` | [`Profile/battservice.c`](https://github.com/openwch/ch583/blob/8c44e4d8ee2753bfb25c9d834dfa0b5c840d100d/EVT/EXAM/BLE/HID_Keyboard/Profile/battservice.c) |
 | `src/ble/devinfo.rs` | [`Profile/devinfoservice.c`](https://github.com/openwch/ch583/blob/8c44e4d8ee2753bfb25c9d834dfa0b5c840d100d/EVT/EXAM/BLE/HID_Keyboard/Profile/devinfoservice.c) |
-| `src/ble/hidkbdservice.rs` | [`Profile/hidkbdservice.c`](https://github.com/openwch/ch583/blob/8c44e4d8ee2753bfb25c9d834dfa0b5c840d100d/EVT/EXAM/BLE/HID_Keyboard/Profile/hidkbdservice.c), [`Profile/hiddev.c`](https://github.com/openwch/ch583/blob/8c44e4d8ee2753bfb25c9d834dfa0b5c840d100d/EVT/EXAM/BLE/HID_Keyboard/Profile/hiddev.c) |
+| `src/ble/hidkbdservice.rs`, `src/hid_report.rs` | [`Profile/hidkbdservice.c`](https://github.com/openwch/ch583/blob/8c44e4d8ee2753bfb25c9d834dfa0b5c840d100d/EVT/EXAM/BLE/HID_Keyboard/Profile/hidkbdservice.c), [`Profile/hiddev.c`](https://github.com/openwch/ch583/blob/8c44e4d8ee2753bfb25c9d834dfa0b5c840d100d/EVT/EXAM/BLE/HID_Keyboard/Profile/hiddev.c) |
 
 The BLE source paths in the table are under `EVT/EXAM/BLE/HID_Keyboard/`.
 

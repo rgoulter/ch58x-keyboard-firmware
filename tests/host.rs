@@ -7,6 +7,8 @@ mod conn_interval;
 mod diagnostics;
 #[path = "../src/full_route.rs"]
 mod full_route;
+#[path = "../src/hid_report.rs"]
+mod hid_report;
 #[path = "../src/isr_cell.rs"]
 mod isr_cell;
 #[path = "../src/keymap.rs"]

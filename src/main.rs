@@ -10,7 +10,6 @@ use hal::ble::gap::GAPRole;
 use hal::ble::gatt::{
     attHandleValueNoti_t, gattMsg_t, GATT_Notification, GATT_bm_alloc, GATT_bm_free, ATT_HANDLE_VALUE_NOTI,
 };
-use hal::ble::gattservapp::{GATTServApp, GATT_CLIENT_CFG_NOTIFY};
 use hal::ble::linkdb::{LinkDB, LINK_ENCRYPTED};
 use hal::gpio::{Input, Level, Output, OutputDrive, Pull};
 use hal::println;
@@ -20,6 +19,7 @@ mod board;
 mod conn_interval;
 mod diagnostics;
 mod full_route;
+mod hid_report;
 mod isr_cell;
 mod keymap;
 mod route;
@@ -80,7 +80,15 @@ fn main() -> ! {
     let mut ble_epoch: u32 = 0;
     let mut interval_update = conn_interval::IntervalUpdate::default();
     let mut last_poll = 0;
-    let mut router = full_route::Router::default();
+    let mut routers = [
+        full_route::Router::default(),
+        full_route::Router::mouse(),
+        full_route::Router::default(),
+    ];
+    let mut next_report = 0;
+    let mut ble_report_epochs = [0u32; 3];
+    let mut ble_subscribed = [false; 3];
+    let mut observed_ble_epoch = 0;
     let mut debouncer = matrix::Debouncer::default();
     let mut report = keymap::KeymapReport::default();
     let mut gate = hidkbd::physical_passkey::Gate::default();
@@ -103,7 +111,7 @@ fn main() -> ! {
                     connection = None;
                     ble_epoch = ble_epoch.wrapping_add(1);
                     if !LinkDB::is_connected(handle) {
-                        clear_keyboard_subscription(handle);
+                        hidkbdservice::clear_subscriptions(handle);
                     }
                 }
                 _ => {}
@@ -119,7 +127,7 @@ fn main() -> ! {
         diagnostics::DIAGNOSTICS.pumps(pumps);
         if let Some(handle) = connection {
             if !LinkDB::is_connected(handle) {
-                clear_keyboard_subscription(handle);
+                hidkbdservice::clear_subscriptions(handle);
                 connection = None;
                 ble_epoch = ble_epoch.wrapping_add(1);
             }
@@ -131,20 +139,14 @@ fn main() -> ! {
                 hidkbd::request_keyboard_interval(handle);
             }
         }
-        let ble_ready = connection.is_some_and(|handle| {
-            encrypted
-                && GATTServApp::read_char_cfg(handle, ptr::addr_of!(hidkbdservice::HID_REPORT_CLIENT_CHARCFG).cast())
-                    & GATT_CLIENT_CFG_NOTIFY
-                    != 0
-        });
-        let paths = [
-            usb::state(),
-            route::State {
-                ready: ble_ready,
-                busy: false,
-                epoch: ble_epoch,
-            },
-        ];
+        for (index, kind) in hid_report::ReportKind::ALL.into_iter().enumerate() {
+            let ready = encrypted && connection.is_some_and(|handle| hidkbdservice::subscribed(handle, kind));
+            if observed_ble_epoch != ble_epoch || ble_subscribed[index] != ready {
+                ble_report_epochs[index] = ble_report_epochs[index].wrapping_add(1);
+                ble_subscribed[index] = ready;
+            }
+        }
+        observed_ble_epoch = ble_epoch;
         {
             let mut raw = [false; matrix::KEYS];
             for (c, col) in cols.iter_mut().enumerate() {
@@ -173,7 +175,9 @@ fn main() -> ! {
                         keymap::keymap_init();
                         keymap::keymap_set_ms_per_tick(5);
                     }
-                    router.suppress();
+                    for router in &mut routers {
+                        router.suppress();
+                    }
                 }
                 debouncer.update(&raw, |index, pressed| match gate.input(index, pressed, now) {
                     physical_passkey::InputAction::Response(response) => send_passkey_response(response),
@@ -193,26 +197,67 @@ fn main() -> ! {
                 unsafe { keymap::keymap_tick(&mut report) };
                 // Even the scan that finishes draining must not emit any captured input.
                 if !suppressed {
-                    router.observe(report.keyboard);
-                }
-            }
-            match router.poll(now, paths) {
-                Some(full_route::Action::Send(send)) => {
-                    let accepted = match send.route {
-                        route::Route::Usb => usb::try_send(send.epoch, send.report),
-                        route::Route::Ble => {
-                            ble_ready
-                                && send.epoch == ble_epoch
-                                && connection.is_some_and(|handle| notify_keyboard(handle, send.report))
-                        }
-                    };
-                    if accepted {
-                        router.accepted(send);
+                    let mut mouse = [0; 8];
+                    mouse[..report.mouse.len()].copy_from_slice(&report.mouse);
+                    let mut consumer = [0; 8];
+                    consumer[..report.consumer.len()].copy_from_slice(&report.consumer);
+                    for (router, report) in routers.iter_mut().zip([report.keyboard, mouse, consumer]) {
+                        router.observe(report);
                     }
                 }
-                Some(full_route::Action::CancelUsb(epoch)) => usb::cancel_pending(epoch),
-                None => {}
             }
+            // EP1 is shared by all report kinds. Rotate the first opportunity to send.
+            for offset in 0..routers.len() {
+                let index = (next_report + offset) % routers.len();
+                let kind = hid_report::ReportKind::ALL[index];
+                let paths = [
+                    usb::state(),
+                    route::State {
+                        ready: ble_subscribed[index],
+                        busy: false,
+                        epoch: ble_report_epochs[index],
+                    },
+                ];
+                match routers[index].poll(now, paths) {
+                    Some(full_route::Action::Send(send)) => {
+                        // Let outgoing neutral reports drain before sending to the new host.
+                        let desired = if paths[0].ready {
+                            Some(route::Route::Usb)
+                        } else if paths[1].ready {
+                            Some(route::Route::Ble)
+                        } else {
+                            None
+                        };
+                        if desired == Some(send.route)
+                            && routers
+                                .iter()
+                                .any(|router| router.active_route().is_some_and(|route| route != send.route))
+                        {
+                            continue;
+                        }
+                        let accepted = match send.route {
+                            route::Route::Usb => usb::try_send(send.epoch, kind, send.report),
+                            route::Route::Ble => {
+                                ble_subscribed[index]
+                                    && send.epoch == ble_report_epochs[index]
+                                    && connection.is_some_and(|handle| notify_report(handle, kind, send.report))
+                            }
+                        };
+                        if accepted {
+                            routers[index].accepted(send);
+                        }
+                    }
+                    Some(full_route::Action::CancelUsb(epoch)) => {
+                        usb::cancel_pending(epoch);
+                        // Any report kind could have owned the shared EP1 transfer.
+                        for router in &mut routers {
+                            router.mark_usb_unsynced();
+                        }
+                    }
+                    None => {}
+                }
+            }
+            next_report = (next_report + 1) % routers.len();
         }
     }
 }
@@ -222,19 +267,12 @@ fn send_passkey_response(response: hidkbd::physical_passkey::Response) {
     let _ = unsafe { hal::ble::ffi::GAPBondMgr_PasscodeRsp(response.handle, response.status, response.value) };
 }
 
-fn clear_keyboard_subscription(conn_handle: u16) {
-    // As in the C cleanup, never carry a stale CCCD entry into a reused handle.
-    GATTServApp::init_char_cfg(
-        conn_handle,
-        ptr::addr_of_mut!(hidkbdservice::HID_REPORT_CLIENT_CHARCFG).cast(),
-    );
-}
-
-fn notify_keyboard(conn_handle: u16, report: [u8; 8]) -> bool {
+fn notify_report(conn_handle: u16, kind: hid_report::ReportKind, report: [u8; 8]) -> bool {
+    let report = kind.payload(&report);
     // The foreground loop is the only sender. A successful notification
     // transfers its own buffer to the BLE stack; never reuse it in the app.
     unsafe {
-        let handle = hidkbdservice::HID_REPORT_VALUE_HANDLE;
+        let handle = hidkbdservice::report_handle(kind);
         if handle == 0 {
             return false;
         }
