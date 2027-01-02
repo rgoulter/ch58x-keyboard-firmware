@@ -17,6 +17,8 @@ mod matrix;
 mod physical_passkey;
 #[path = "../src/route.rs"]
 mod route;
+#[path = "../src/status_report.rs"]
+mod status_report;
 #[path = "../src/transport_policy/mod.rs"]
 #[allow(unused_imports)]
 mod transport_policy;

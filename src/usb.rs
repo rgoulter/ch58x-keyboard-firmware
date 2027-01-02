@@ -212,8 +212,8 @@ fn handle_nonstandard_setup(setup: &SetupPacket, len: &mut u8, errflag: &mut u8)
 // stalling when the interface number is out of range.
 fn handle_hid_class_request(setup: &SetupPacket, len: &mut u8, errflag: &mut u8) {
     let req_code = unsafe { *SETUP_REQ_CODE.get() };
-    if crate::hidkbd::diagnostics::accepts_request(setup.request_type, setup.request, setup.value, setup.index) {
-        let report = crate::hidkbd::diagnostics::report();
+    if setup.is_status_report_request() {
+        let report = crate::status_report::encode(crate::diagnostics::DIAGNOSTICS.snapshot());
         let len = proto::clamp_to_descriptor(setup.length, report.len() as u16);
         unsafe {
             EP0_DATABUF.copy_from_slice(&report[..len as usize]);
@@ -231,7 +231,7 @@ fn handle_hid_class_request(setup: &SetupPacket, len: &mut u8, errflag: &mut u8)
             }
         }
         x if x == proto::DEF_USB_SET_REPORT => {
-            if setup.index == 1 {
+            if setup.index == u16::from(board_mod::STATUS_INTERFACE) {
                 *errflag = 0xff;
             }
             // Reports from the host need no action on the keyboard interface.
