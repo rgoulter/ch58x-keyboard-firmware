@@ -1,17 +1,25 @@
-{ pkgs, inputs, ... }:
+{ pkgs, ... }:
 
-let
-  rustPkgs = pkgs.extend inputs.rust-overlay.overlays.default;
-  rust = rustPkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
-in
 {
+  languages.rust = {
+    enable = true;
+    toolchainFile = ./rust-toolchain.toml;
+  };
+  # Rust needs a host compiler, not the full C development environment.
+  languages.c.enable = false;
+  languages.shell.enable = true;
+  languages.nix.enable = true;
+  languages.python.enable = true;
+
   packages = [
-    rust
     pkgs.stdenv.cc
     pkgs.coreutils
     pkgs.git
     pkgs.just
     pkgs.nickel
-    pkgs.python3
+  ] ++ [
+    pkgs.nls
+    pkgs.taplo
+    pkgs.yaml-language-server
   ];
 }
