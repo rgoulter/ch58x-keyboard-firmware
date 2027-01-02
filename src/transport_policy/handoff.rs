@@ -1,4 +1,4 @@
-//! Delivering keyboard reports to one target at a time, and handing off between targets.
+//! Delivering HID reports to one target at a time, and handing off between targets.
 
 use crate::transport_policy::link::{Epoch, Links, Slot, Target, Ticks};
 use crate::transport_policy::{Action, Report, NEUTRAL};
@@ -32,6 +32,7 @@ pub struct Router {
     len: usize,
     handoff_since: Option<Ticks>,
     handoff_timeout: u32,
+    relative_bytes: u8,
 }
 
 impl Router {
@@ -46,6 +47,7 @@ impl Router {
             len: 0,
             handoff_since: None,
             handoff_timeout,
+            relative_bytes: 0,
         }
     }
 
@@ -53,12 +55,27 @@ impl Router {
         self.active.map(|(target, _)| target)
     }
 
-    /// Records the latest keyboard report.
+    /// Selects payload bytes containing relative deltas rather than persistent state.
+    pub fn set_relative_bytes(&mut self, mask: u8) {
+        self.relative_bytes = mask;
+    }
+
+    fn persistent(&self, mut report: Report) -> Report {
+        for (index, byte) in report.iter_mut().enumerate() {
+            if self.relative_bytes & (1 << index) != 0 {
+                *byte = 0;
+            }
+        }
+        report
+    }
+
+    /// Records a report edge or relative movement.
     pub fn observe(&mut self, report: Report) {
+        let persistent = self.persistent(report);
         if report == self.latest {
             return;
         }
-        self.latest = report;
+        self.latest = persistent;
         if self.active.is_some() {
             // Queueing keeps a press and its release in order while a transport is busy.
             // When the queue is full, drop the older edges and keep only the latest report.
@@ -221,7 +238,7 @@ impl Router {
             return;
         }
         let i = target.slot().index();
-        self.sent[i] = report;
+        self.sent[i] = self.persistent(report);
         self.needs_sync[i] = false;
         if self.handoff_since.is_none() && self.len != 0 && self.queue[0] == report {
             self.pop();

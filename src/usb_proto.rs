@@ -181,7 +181,7 @@ pub fn resolve_descriptor(desc_type: u8, desc_index: u8, w_index: u16) -> Option
         },
         USB_DESCR_TYP_REPORT => match (w_index & 0xFF) as u8 {
             0 => Some(ResolvedDescriptor {
-                data: &board::KEY_REP_DESC,
+                data: board::KEY_REP_DESC,
                 len: board::KEY_REP_DESC.len() as u8,
                 marks_ready: false,
             }),
@@ -233,11 +233,11 @@ pub struct HidInterfaceState {
 }
 
 impl HidInterfaceState {
-    // Zeroed idle and protocol state is created for both interfaces.
+    // HID devices begin in report protocol.
     pub const fn new() -> Self {
         Self {
             idle: [0; 2],
-            protocol: [0; 2],
+            protocol: [1; 2],
         }
     }
 
@@ -438,7 +438,7 @@ mod tests {
             &board::CFG_DESCR[board::CFG_HID_STATUS_OFFSET..board::CFG_HID_STATUS_OFFSET + board::HID_DESC_LEN]
         );
         assert_eq!(hid0.len, board::HID_DESC_LEN as u8);
-        assert_eq!(rep0.data, &board::KEY_REP_DESC);
+        assert_eq!(rep0.data, board::KEY_REP_DESC);
         assert_eq!(rep1.data, &board::STATUS_REP_DESC);
         assert!(!rep0.marks_ready);
         assert!(rep1.marks_ready);

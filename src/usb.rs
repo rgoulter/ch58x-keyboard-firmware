@@ -238,10 +238,15 @@ fn handle_hid_class_request(setup: &SetupPacket, len: &mut u8, errflag: &mut u8)
         }
         x if x == proto::DEF_USB_SET_PROTOCOL => {
             // The HID protocol selected by the host is stored per interface.
-            if setup.index > board_mod::INTERFACE_MAX_INDEX as u16 {
+            if setup.index > board_mod::INTERFACE_MAX_INDEX as u16 || setup.value > 1 {
                 *errflag = 0xFF;
             } else {
-                unsafe { HID_STATE.get_mut() }.set_protocol(setup.index as usize, setup.value as u8);
+                let state = unsafe { HID_STATE.get_mut() };
+                if setup.index == 0 && state.get_protocol(0) != setup.value as u8 {
+                    invalidate_tx();
+                    EPOCH.fetch_add(1, Ordering::Relaxed);
+                }
+                state.set_protocol(setup.index as usize, setup.value as u8);
             }
         }
         x if x == proto::DEF_USB_GET_IDLE => {
@@ -439,6 +444,7 @@ fn handle_get_status(setup: &SetupPacket) {
 // A bus reset returns the device to its addressed-zero state,
 // resetting the address and endpoints before clearing the flag.
 fn handle_bus_reset() {
+    unsafe { HID_STATE.set(proto::HidInterfaceState::new()) };
     DEV_CONFIG.store(0, Ordering::Relaxed);
     EPOCH.fetch_add(1, Ordering::Relaxed);
     TX_BUSY.store(false, Ordering::Relaxed);
@@ -494,7 +500,7 @@ pub fn state() -> route::State {
     })
 }
 
-pub fn try_send(epoch: u32, report: [u8; 8]) -> bool {
+pub fn try_send(epoch: u32, kind: crate::hid_report::ReportKind, report: [u8; 8]) -> bool {
     critical_section::with(|_| {
         if EPOCH.load(Ordering::Relaxed) != epoch
             || DEV_CONFIG.load(Ordering::Relaxed) != 1
@@ -505,15 +511,22 @@ pub fn try_send(epoch: u32, report: [u8; 8]) -> bool {
         {
             return false;
         }
+        let boot = unsafe { HID_STATE.get() }.get_protocol(0) == 0;
+        let mut packet = [0; 9];
+        let Some(len) = kind.usb_packet(&report, boot, &mut packet) else {
+            // Boot hosts cannot consume other report kinds. Do not route them to BLE.
+            return true;
+        };
+
         // The SIE is idle, EP1 is NAK and no transfer IRQ is pending.
         // Copy only the EP1 IN region, not the adjacent OUT DMA region.
         unsafe {
-            core::ptr::copy_nonoverlapping(report.as_ptr(), EP1_DATABUF.as_ptr().cast_mut().add(64), 8);
+            core::ptr::copy_nonoverlapping(packet.as_ptr(), EP1_DATABUF.as_ptr().cast_mut().add(64), len);
         }
         TX_BUSY.store(true, Ordering::Relaxed);
         // Publish the report bytes before enabling the hardware transaction.
         unsafe { core::arch::asm!("fence iorw, iorw", options(nostack)) };
-        hw::start_in(hw::Endpoint::Ep1, 8);
+        hw::start_in(hw::Endpoint::Ep1, len as u8);
         true
     })
 }

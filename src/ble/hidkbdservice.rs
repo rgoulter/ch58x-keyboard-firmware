@@ -8,7 +8,6 @@
 
 //! BLE HID service with keyboard, mouse and consumer control report descriptors.
 //!
-//! Only keyboard notifications are sent by the firmware.
 //! The service exposes encrypted read/write permissions for HID report values
 //! and permits reading CCCDs without encryption.
 
@@ -30,9 +29,9 @@ use hal::ble::gattservapp::{
 };
 use hal::println;
 
-use crate::common::{
-    hi_u16, lo_u16, AppEvent, APP_CHANNEL, HID_REPORT_TYPE_INPUT, HID_RPT_ID_CONSUMER_IN, HID_RPT_ID_KEY_IN,
-    HID_RPT_ID_MOUSE_IN,
+use crate::common::{hi_u16, lo_u16, AppEvent, APP_CHANNEL, HID_REPORT_TYPE_INPUT};
+use crate::hid_report::{
+    ReportKind, HID_RPT_ID_CONSUMER_IN, HID_RPT_ID_KEY_IN, HID_RPT_ID_MOUSE_IN, REPORT_MAP as HID_REPORT_MAP,
 };
 
 const HID_READ_WRITE_PERMISSIONS: u8 = GATT_PERMIT_ENCRYPT_READ | GATT_PERMIT_ENCRYPT_WRITE;
@@ -48,111 +47,6 @@ static HID_INFO: [u8; 4] = [
     hi_u16(0x0111),
     0x00,                                                           // bCountryCode
     HID_KBD_FLAGS_REMOTE_WAKE | HID_KBD_FLAGS_NORMALLY_CONNECTABLE, // bFlags
-];
-
-// Report map with Report IDs 1 (keyboard), 2 (mouse), 3 (consumer).
-// Matches the C hidReportMap key/mouse/consumer collections.
-#[rustfmt::skip]
-static HID_REPORT_MAP: &[u8] = &[
-    0x05, 0x01,                      // USAGE_PAGE (Generic Desktop)
-    0x09, 0x06,                      // USAGE (Keyboard)
-    0xa1, 0x01,                      // COLLECTION (Application)
-
-        0x85, HID_RPT_ID_KEY_IN,     // REPORT_ID (1)
-        0x05, 0x07,                  // USAGE_PAGE (Keyboard)
-        0x19, 0xe0,                  // USAGE_MINIMUM (Keyboard LeftControl)
-        0x29, 0xe7,                  // USAGE_MAXIMUM (Keyboard Right GUI)
-        0x15, 0x00,                  // LOGICAL_MINIMUM (0)
-        0x25, 0x01,                  // LOGICAL_MAXIMUM (1)
-        0x75, 0x01,                  // REPORT_SIZE (1)
-        0x95, 0x08,                  // REPORT_COUNT (8)
-        0x81, 0x02,                  // INPUT (Data,Var,Abs)
-
-        0x95, 0x01,                  // REPORT_COUNT (1)
-        0x75, 0x08,                  // REPORT_SIZE (8)
-        0x81, 0x01,                  // INPUT (Const) — C uses 0x01 not 0x03
-
-        0x95, 0x05,                  // REPORT_COUNT (5)
-        0x75, 0x01,                  // REPORT_SIZE (1)
-        0x05, 0x08,                  // USAGE_PAGE (LEDs)
-        0x19, 0x01,                  // USAGE_MINIMUM (Num Lock)
-        0x29, 0x05,                  // USAGE_MAXIMUM (Kana)
-        0x91, 0x02,                  // OUTPUT (Data,Var,Abs)
-
-        0x95, 0x01,                  // REPORT_COUNT (1)
-        0x75, 0x03,                  // REPORT_SIZE (3)
-        0x91, 0x01,                  // OUTPUT (Const)
-
-        0x95, 0x06,                  // REPORT_COUNT (6)
-        0x75, 0x08,                  // REPORT_SIZE (8)
-        0x15, 0x00,                  // LOGICAL_MINIMUM (0)
-        0x25, 0x65,                  // LOGICAL_MAXIMUM (101)
-        0x05, 0x07,                  // USAGE_PAGE (Keyboard)
-        0x19, 0x00,                  // USAGE_MINIMUM
-        0x29, 0x65,                  // USAGE_MAXIMUM
-        0x81, 0x00,                  // INPUT (Data,Ary,Abs)
-
-    0xc0,                            // END_COLLECTION
-
-    // Mouse
-    0x05, 0x01,                      // USAGE_PAGE (Generic Desktop)
-    0x09, 0x02,                      // USAGE (Mouse)
-    0xa1, 0x01,                      // COLLECTION (Application)
-
-        0x85, HID_RPT_ID_MOUSE_IN,   // REPORT_ID (2)
-        0x09, 0x01,                  // USAGE (Pointer)
-        0xa1, 0x00,                  // COLLECTION (Physical)
-
-            0x05, 0x09,              // USAGE_PAGE (Buttons)
-            0x19, 0x01,              // USAGE_MINIMUM (1)
-            0x29, 0x03,              // USAGE_MAXIMUM (3)
-            0x15, 0x00,              // LOGICAL_MINIMUM (0)
-            0x25, 0x01,              // LOGICAL_MAXIMUM (1)
-            0x75, 0x01,              // REPORT_SIZE (1)
-            0x95, 0x03,              // REPORT_COUNT (3)
-            0x81, 0x02,              // INPUT (Data,Var,Abs)
-
-            0x75, 0x05,              // REPORT_SIZE (5)
-            0x95, 0x01,              // REPORT_COUNT (1)
-            0x81, 0x03,              // INPUT (Const,Var,Abs)
-
-            0x05, 0x01,              // USAGE_PAGE (Generic Desktop)
-            0x09, 0x30,              // USAGE (X)
-            0x09, 0x31,              // USAGE (Y)
-            0x09, 0x38,              // USAGE (Wheel)
-            0x15, 0x81,              // LOGICAL_MINIMUM (-127)
-            0x25, 0x7f,              // LOGICAL_MAXIMUM (127)
-            0x75, 0x08,              // REPORT_SIZE (8)
-            0x95, 0x03,              // REPORT_COUNT (3)
-            0x81, 0x06,              // INPUT (Data,Var,Rel)
-
-        0xc0,                        // END_COLLECTION (Physical)
-
-        0x05, 0x0c,                  // USAGE_PAGE (Consumer)
-        0x0a, 0x38, 0x02,            // USAGE (AC Pan)
-        0x15, 0x81,                  // LOGICAL_MINIMUM (-127)
-        0x25, 0x7f,                  // LOGICAL_MAXIMUM (127)
-        0x75, 0x08,                  // REPORT_SIZE (8)
-        0x95, 0x01,                  // REPORT_COUNT (1)
-        0x81, 0x06,                  // INPUT (Data,Var,Rel)
-
-    0xc0,                            // END_COLLECTION
-
-    // Consumer Control
-    0x05, 0x0c,                      // USAGE_PAGE (Consumer)
-    0x09, 0x01,                      // USAGE (Consumer Control)
-    0xa1, 0x01,                      // COLLECTION (Application)
-
-        0x85, HID_RPT_ID_CONSUMER_IN,// REPORT_ID (3)
-        0x19, 0x00,                  // USAGE_MINIMUM (0)
-        0x2a, 0xff, 0x03,            // USAGE_MAXIMUM (1023)
-        0x15, 0x00,                  // LOGICAL_MINIMUM (0)
-        0x26, 0xff, 0x03,            // LOGICAL_MAXIMUM (1023)
-        0x75, 0x10,                  // REPORT_SIZE (16)
-        0x95, 0x02,                  // REPORT_COUNT (2)
-        0x81, 0x00,                  // INPUT (Data,Ary,Abs)
-
-    0xc0,                            // END_COLLECTION
 ];
 
 // ported from hidReportKeyInClientCharCfg
@@ -373,6 +267,33 @@ pub static mut HID_ATTR_TABLE: [GattAttribute; 21] = [
         value: ptr::null(),
     },
 ];
+
+pub fn report_handle(kind: ReportKind) -> u16 {
+    let index = match kind {
+        ReportKind::Keyboard => HID_REPORT_VALUE_IDX,
+        ReportKind::Mouse => HID_REPORT_MOUSE_VALUE_IDX,
+        ReportKind::Consumer => HID_REPORT_CONSUMER_VALUE_IDX,
+    };
+    unsafe { HID_ATTR_TABLE[index].handle }
+}
+
+fn report_cccd(kind: ReportKind) -> *mut gattCharCfg_t {
+    match kind {
+        ReportKind::Keyboard => ptr::addr_of_mut!(HID_REPORT_CLIENT_CHARCFG).cast(),
+        ReportKind::Mouse => ptr::addr_of_mut!(HID_REPORT_MOUSE_CLIENT_CHARCFG).cast(),
+        ReportKind::Consumer => ptr::addr_of_mut!(HID_REPORT_CONSUMER_CLIENT_CHARCFG).cast(),
+    }
+}
+
+pub fn subscribed(conn_handle: u16, kind: ReportKind) -> bool {
+    GATTServApp::read_char_cfg(conn_handle, report_cccd(kind)) & GATT_CLIENT_CFG_NOTIFY != 0
+}
+
+pub fn clear_subscriptions(conn_handle: u16) {
+    for kind in ReportKind::ALL {
+        GATTServApp::init_char_cfg(conn_handle, report_cccd(kind));
+    }
+}
 
 // ported from Hid_AddService in hidkbdservice.c
 pub unsafe fn hid_init() {

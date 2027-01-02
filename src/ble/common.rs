@@ -50,9 +50,6 @@ pub const HID_HIGH_ADV_TIMEOUT_SECS: u16 = 5;
 /// 0 = continuous in C low-adv path
 pub const HID_LOW_ADV_TIMEOUT_SECS: u16 = 0;
 
-pub const HID_RPT_ID_KEY_IN: u8 = 1;
-pub const HID_RPT_ID_MOUSE_IN: u8 = 2;
-pub const HID_RPT_ID_CONSUMER_IN: u8 = 3;
 pub const HID_REPORT_TYPE_INPUT: u8 = 1;
 
 /// TMOS app-task event: run PeripheralStartDevice (C START_DEVICE_EVT).

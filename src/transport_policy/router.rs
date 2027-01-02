@@ -111,7 +111,15 @@ impl Policy {
         self.gate.request(request)
     }
 
-    /// Records the latest keyboard report.
+    pub fn set_relative_bytes(&mut self, mask: u8) {
+        self.router.set_relative_bytes(mask);
+    }
+
+    pub fn mark_usb_unsynced(&mut self) {
+        self.router.require_sync(crate::transport_policy::link::Slot::Usb);
+    }
+
+    /// Records the latest HID report.
     pub fn observe(&mut self, report: Report) {
         self.router.observe(report);
     }
