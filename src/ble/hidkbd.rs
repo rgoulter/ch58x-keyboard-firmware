@@ -39,9 +39,7 @@ use crate::common::{
     HID_LOW_ADV_INT_MAX, HID_LOW_ADV_INT_MIN, HID_LOW_ADV_TIMEOUT_SECS, SCAN_RSP_DATA, START_DEVICE_EVT,
 };
 use crate::devinfo::SYSTEM_ID;
-
-#[path = "../diagnostics.rs"]
-pub mod diagnostics;
+use crate::diagnostics::{self, DIAGNOSTICS};
 
 /// App TMOS task id (not the HAL reg-calibration task).
 static APP_TASK_ID: AtomicU8 = AtomicU8::new(0xFF);
@@ -111,7 +109,7 @@ pub unsafe fn common_init() {
     {
         let advert_enabled: u8 = 1;
         let status = GAPRole_SetParameter(GAPROLE_ADVERT_ENABLED, 1, &advert_enabled as *const _ as _);
-        diagnostics::adv_status(status.map_or_else(|e| e.get(), |()| 0));
+        DIAGNOSTICS.adv_status(status.map_or_else(|e| e.get(), |()| 0));
         log_status("SetParam ADVERT_ENABLED=1", status);
         log_status(
             "SetParam SCAN_RSP",
@@ -191,7 +189,7 @@ unsafe fn configure_preferred_connection_parameters() {
     );
     let get = GGS_GetParameter(GGS_PERI_CONN_PARAM_ATT, actual.as_mut_ptr().cast());
     if set.is_ok() && get.is_ok() && actual == expected {
-        diagnostics::reached(diagnostics::PREFERRED_CONFIGURED);
+        DIAGNOSTICS.reached(diagnostics::PREFERRED_CONFIGURED);
     }
 }
 
@@ -205,15 +203,19 @@ unsafe extern "C" fn on_gap_state_change(new_state: gapRole_States_t, event: *mu
     // Null event is legal on some transitions; don't dereference blindly.
     let opcode = if event.is_null() {
         println!("on_gap_state_change: event=null");
-        0xFF
+        diagnostics::STATUS_NOT_RECORDED
     } else {
         (*event).gap.opcode
     };
 
-    diagnostics::gap(
+    DIAGNOSTICS.gap(
         new_state as u32,
         opcode,
-        if event.is_null() { 0xff } else { (*event).gap.hdr.status },
+        if event.is_null() {
+            diagnostics::STATUS_NOT_RECORDED
+        } else {
+            (*event).gap.hdr.status
+        },
     );
 
     match new_state {
@@ -326,7 +328,7 @@ unsafe extern "C" fn app_tmos_task(task_id: u8, events: u16) -> u16 {
         };
 
         let r = GAPRole_PeripheralStartDevice(task_id, &BOND_CB, &APP_CB);
-        diagnostics::start_status(r.map_or_else(|e| e.get(), |()| 0));
+        DIAGNOSTICS.start_status(r.map_or_else(|e| e.get(), |()| 0));
         println!("Start device {:?}", r);
         return events ^ START_DEVICE_EVT;
     }
@@ -354,7 +356,7 @@ pub fn request_keyboard_interval(conn_handle: u16) {
             app_id,
         )
     };
-    diagnostics::interval_status(result.map_or_else(|err| err.get(), |()| 0));
+    DIAGNOSTICS.interval_status(result.map_or_else(|err| err.get(), |()| 0));
 }
 
 /// Register the application task and schedule peripheral startup on the TMOS loop.
@@ -371,7 +373,7 @@ pub fn peripheral_start(_hal_task_id: u8) {
         // We use tmos_start_task(..., time=0) for "run ASAP".
         let ok = tmos_start_task(app_id, START_DEVICE_EVT, 0);
         if ok != 0 {
-            diagnostics::reached(diagnostics::START_SCHEDULED);
+            DIAGNOSTICS.reached(diagnostics::START_SCHEDULED);
         }
         println!("peripheral_start: scheduled START_DEVICE_EVT (tmos_start_task={})", ok);
     }
@@ -382,7 +384,7 @@ pub mod physical_passkey;
 
 /// Request physical keyboard passkey entry from the foreground loop.
 unsafe extern "C" fn on_gap_passcode_request(_device_addr: *mut u8, conn_handle: u16, ui_inputs: u8, ui_outputs: u8) {
-    diagnostics::request();
+    DIAGNOSTICS.passkey_requested();
     physical_passkey::put(physical_passkey::Signal::Request {
         handle: conn_handle,
         accepts_input: ui_inputs != 0 && ui_outputs == 0,
@@ -391,7 +393,7 @@ unsafe extern "C" fn on_gap_passcode_request(_device_addr: *mut u8, conn_handle:
 
 /// WCH gapBondCBs_t.pairStateCB — log SMP progress; BecameSecure on COMPLETE/BONDED.
 unsafe extern "C" fn on_gap_pair_state(conn_handle: u16, state: u8, status: u8) {
-    diagnostics::pair(state, status);
+    DIAGNOSTICS.pair(state, status);
     if state != 0 {
         physical_passkey::put(physical_passkey::Signal::Finish(conn_handle));
     }

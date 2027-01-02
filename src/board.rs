@@ -15,6 +15,10 @@ pub const EP0_SIZE: u8 = 0x40;
 // The composite device exposes the keyboard and a vendor status interface.
 pub const INTERFACE_COUNT: u8 = 2;
 
+// The vendor-defined status interface is separate from the keyboard interface.
+pub const STATUS_INTERFACE: u8 = 1;
+const STATUS_REPORT_SIZE: u8 = crate::status_report::REPORT_SIZE as u8;
+
 // The highest interface index is one, since interface numbering starts at zero.
 pub const INTERFACE_MAX_INDEX: u8 = 1;
 
@@ -43,7 +47,7 @@ pub const CFG_DESCR: [u8; 59] = [
     0x09, 0x04, 0x00, 0x00, 0x01, 0x03, 0x01, 0x01, 0x00, // Interface descriptor for keyboard.
     0x09, 0x21, 0x11, 0x01, 0x00, 0x01, 0x22, 0x3e, 0x00, // HID class descriptor.
     0x07, 0x05, 0x81, 0x03, 0x08, 0x00, 0x0a, // Endpoint descriptor.
-    0x09, 0x04, 0x01, 0x00, 0x01, 0x03, SECOND_HID_SUBCLASS, SECOND_HID_PROTOCOL, 0x00,
+    0x09, 0x04, STATUS_INTERFACE, 0x00, 0x01, 0x03, SECOND_HID_SUBCLASS, SECOND_HID_PROTOCOL, 0x00,
     0x09, 0x21, 0x10, 0x01, 0x00, 0x01, 0x22, STATUS_REP_DESC.len() as u8, 0x00,
     0x07, 0x05, 0x82, 0x03, 0x04, 0x00, 0x0a, // Endpoint descriptor.
 ];
@@ -136,7 +140,7 @@ pub const STATUS_REP_DESC: [u8; 21] = [
         0x15, 0x00,                  // Logical Minimum (0)
         0x26, 0xff, 0x00,            // Logical Maximum (255)
         0x75, 0x08,                  // Report Size (8)
-        0x95, 0x20,                  // Report Count (32)
+        0x95, STATUS_REPORT_SIZE,    // Report Count (32)
         0xb1, 0x02,                  // Feature (Data, Variable, Absolute)
 
     0xc0,                            // End Collection

@@ -18,10 +18,12 @@ use panic_halt as _;
 
 mod board;
 mod conn_interval;
+mod diagnostics;
 mod full_route;
 mod isr_cell;
 mod keymap;
 mod route;
+mod status_report;
 #[allow(dead_code, unused_imports)] // Future link-control actions are intentionally not wired yet.
 mod transport_policy;
 mod usb;
@@ -52,16 +54,16 @@ fn main() -> ! {
     let mut config = hal::ble::Config::default();
     config.use_factory_mac_address().enable_snv(true);
     let (task_id, mut subscriber) = hal::ble::init_with_internal_32k(config).unwrap();
-    hidkbd::diagnostics::reached(hidkbd::diagnostics::BLE_INIT);
+    diagnostics::DIAGNOSTICS.reached(diagnostics::BLE_INIT);
     GAPRole::peripheral_init().unwrap();
-    hidkbd::diagnostics::reached(hidkbd::diagnostics::GAP_INIT);
+    diagnostics::DIAGNOSTICS.reached(diagnostics::GAP_INIT);
     unsafe {
         hidkbd::common_init();
         devinfo::devinfo_init();
         hidkbdservice::hid_init();
         battservice::batt_init();
     }
-    hidkbd::diagnostics::reached(hidkbd::diagnostics::SERVICES);
+    diagnostics::DIAGNOSTICS.reached(diagnostics::SERVICES);
     let (mut cols, rows) = matrix_pins!(p);
     unsafe {
         keymap::keymap_init();
@@ -112,7 +114,7 @@ fn main() -> ! {
             continue;
         }
         last_poll = now;
-        hidkbd::diagnostics::pumps(pumps);
+        diagnostics::DIAGNOSTICS.pumps(pumps);
         if let Some(handle) = connection {
             if !LinkDB::is_connected(handle) {
                 clear_keyboard_subscription(handle);

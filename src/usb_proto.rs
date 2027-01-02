@@ -66,11 +66,15 @@ pub const USB_DESCR_TYP_CS_ENDP: u8 = 0x25;
 pub const USB_DESCR_TYP_HUB: u8 = 0x29;
 
 // HID class request codes, with the values used by the WCH EVT C source.
+pub const DEF_USB_GET_REPORT: u8 = 0x01;
 pub const DEF_USB_GET_IDLE: u8 = 0x02;
 pub const DEF_USB_GET_PROTOCOL: u8 = 0x03;
 pub const DEF_USB_SET_REPORT: u8 = 0x09;
 pub const DEF_USB_SET_IDLE: u8 = 0x0A;
 pub const DEF_USB_SET_PROTOCOL: u8 = 0x0B;
+
+const HID_REPORT_TYPE_FEATURE: u8 = 3;
+const STATUS_REPORT_ID: u8 = 0;
 
 // A parsed setup packet, with multi-byte fields in little-endian order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,6 +106,14 @@ impl SetupPacket {
     // The descriptor index is returned from the low byte of wValue.
     pub fn descriptor_index(&self) -> u8 {
         (self.value & 0xFF) as u8
+    }
+
+    // Read-only feature report on the vendor-defined status interface.
+    pub fn is_status_report_request(&self) -> bool {
+        self.request_type == (USB_REQ_TYP_IN | USB_REQ_TYP_CLASS | USB_REQ_RECIP_INTERF)
+            && self.request == DEF_USB_GET_REPORT
+            && self.value == u16::from_le_bytes([STATUS_REPORT_ID, HID_REPORT_TYPE_FEATURE])
+            && self.index == u16::from(board::STATUS_INTERFACE)
     }
 
     // True is reported when the request-type bits select the standard type,
@@ -159,7 +171,7 @@ pub fn resolve_descriptor(desc_type: u8, desc_index: u8, w_index: u16) -> Option
                 len: board::HID_DESC_LEN as u8,
                 marks_ready: false,
             }),
-            1 => Some(ResolvedDescriptor {
+            board::STATUS_INTERFACE => Some(ResolvedDescriptor {
                 data: &board::CFG_DESCR
                     [board::CFG_HID_STATUS_OFFSET..board::CFG_HID_STATUS_OFFSET + board::HID_DESC_LEN],
                 len: board::HID_DESC_LEN as u8,
@@ -173,7 +185,7 @@ pub fn resolve_descriptor(desc_type: u8, desc_index: u8, w_index: u16) -> Option
                 len: board::KEY_REP_DESC.len() as u8,
                 marks_ready: false,
             }),
-            1 => Some(ResolvedDescriptor {
+            board::STATUS_INTERFACE => Some(ResolvedDescriptor {
                 data: &board::STATUS_REP_DESC,
                 len: board::STATUS_REP_DESC.len() as u8,
                 marks_ready: true,
@@ -276,11 +288,63 @@ mod tests {
     use super::*;
 
     #[test]
+    fn status_report_request_accepts_only_feature_get_on_status_interface() {
+        // assemble:
+        let valid = SetupPacket {
+            request_type: 0xa1,
+            request: 0x01,
+            value: 0x0300,
+            index: 1,
+            length: 32,
+        };
+        let invalid = [
+            SetupPacket {
+                request_type: 0x21,
+                ..valid
+            }, // OUT
+            SetupPacket {
+                request_type: 0xa0,
+                ..valid
+            }, // device recipient
+            SetupPacket { request: 0x09, ..valid }, // SET_REPORT
+            SetupPacket { value: 0x0100, ..valid }, // input report
+            SetupPacket { value: 0x0301, ..valid }, // numbered feature report
+            SetupPacket { index: 0, ..valid },      // keyboard interface
+            SetupPacket { index: 0x0101, ..valid }, // invalid interface
+        ];
+
+        // act:
+        let accepted = valid.is_status_report_request();
+        let accepted_invalid = invalid.map(|setup| setup.is_status_report_request());
+
+        // assert:
+        assert!(accepted);
+        assert_eq!(accepted_invalid, [false; 7]);
+    }
+
+    #[test]
+    fn status_report_descriptor_matches_version_one() {
+        // assemble:
+        let expected = [
+            0x06, 0x00, 0xff, 0x09, 0x01, 0xa1, 0x01, 0x09, 0x02, 0x15, 0x00, 0x26, 0xff, 0x00, 0x75, 0x08, 0x95, 0x20,
+            0xb1, 0x02, 0xc0,
+        ];
+
+        // act:
+        let report = resolve_descriptor(USB_DESCR_TYP_REPORT, 0, 1).expect("status descriptor");
+
+        // assert:
+        assert_eq!(report.data, expected);
+    }
+
+    #[test]
     fn setup_parses_little_endian_fields() {
         // Assemble: Raw eight-byte setup buffer.
         let raw = [0x80, 0x06, 0x00, 0x01, 0x00, 0x00, 0x12, 0x00];
+
         // Act: Parses the buffer.
         let setup = SetupPacket::from_bytes(&raw);
+
         // Assert: Fields match little-endian order.
         assert_eq!(setup.request_type, 0x80);
         assert_eq!(setup.request, 0x06);
@@ -296,8 +360,10 @@ mod tests {
     fn setup_detects_class_request() {
         // Assemble: HID SET_IDLE setup buffer.
         let raw = [0x21, DEF_USB_SET_IDLE, 0x00, 0x0A, 0x00, 0x00, 0x00, 0x00];
+
         // Act: Parses the buffer.
         let setup = SetupPacket::from_bytes(&raw);
+
         // Assert: Request reads as non-standard class type.
         assert_eq!(setup.request, DEF_USB_SET_IDLE);
         assert!(!setup.is_standard());
@@ -309,8 +375,10 @@ mod tests {
         // Assemble: Request longer than descriptor.
         let requested: u16 = 64;
         let descriptor_len: u16 = 18;
+
         // Act: Clamps the request.
         let clamped = clamp_to_descriptor(requested, descriptor_len);
+
         // Assert: Result equals descriptor length.
         assert_eq!(clamped, 18);
     }
@@ -319,9 +387,11 @@ mod tests {
     fn chunk_splits_at_endpoint_size() {
         // Assemble: Remaining length above endpoint size.
         let remaining: u16 = 80;
+
         // Act: Computes chunk lengths for first and second parts.
         let first = ep0_chunk_len(remaining, board::EP0_SIZE);
         let second = ep0_chunk_len(remaining - first as u16, board::EP0_SIZE);
+
         // Assert: First chunk fills the endpoint and second holds the tail.
         assert_eq!(first, board::EP0_SIZE);
         assert_eq!(second, (remaining - first as u16) as u8);
@@ -332,9 +402,11 @@ mod tests {
         // Assemble: Descriptor types for device and configuration.
         let device = USB_DESCR_TYP_DEVICE;
         let config = USB_DESCR_TYP_CONFIG;
+
         // Act: Resolves both descriptors.
         let dev = resolve_descriptor(device, 0, 0).expect("device descriptor");
         let cfg = resolve_descriptor(config, 0, 0).expect("config descriptor");
+
         // Assert: Data and lengths match board descriptors.
         assert_eq!(dev.data, &board::DEV_DESCR);
         assert_eq!(dev.len, board::DEV_DESCR[0]);
@@ -349,11 +421,13 @@ mod tests {
         // Assemble: HID and report requests for both interfaces.
         let hid = USB_DESCR_TYP_HID;
         let report = USB_DESCR_TYP_REPORT;
+
         // Act: Resolves HID and report descriptors.
         let hid0 = resolve_descriptor(hid, 0, 0).expect("hid0");
         let hid1 = resolve_descriptor(hid, 0, 1).expect("hid1");
         let rep0 = resolve_descriptor(report, 0, 0).expect("rep0");
         let rep1 = resolve_descriptor(report, 0, 1).expect("rep1");
+
         // Assert: Slices match board offsets and mouse marks ready.
         assert_eq!(
             hid0.data,
@@ -374,6 +448,7 @@ mod tests {
     fn resolve_returns_strings_and_speed_pair() {
         // Assemble: String, qualifier, and other-speed requests.
         let string = USB_DESCR_TYP_STRING;
+
         // Act: Resolves string and speed descriptors.
         let lang = resolve_descriptor(string, 0, 0).expect("lang");
         let manuf = resolve_descriptor(string, 1, 0).expect("manuf");
@@ -381,6 +456,7 @@ mod tests {
         let qual = resolve_descriptor(USB_DESCR_TYP_QUALIF, 0, 0).expect("qual");
         let speed = resolve_descriptor(USB_DESCR_TYP_SPEED, 0, 0).expect("speed");
         let invalid = resolve_descriptor(string, 9, 0);
+
         // Assert: Data matches board and invalid returns none.
         assert_eq!(lang.data, &board::LANG_DESCR);
         assert_eq!(manuf.data, &board::MANUF_DESCR);
@@ -394,11 +470,13 @@ mod tests {
     fn hid_state_tracks_interfaces_separately() {
         // Assemble: Zeroed HID state.
         let mut state = HidInterfaceState::new();
+
         // Act: Sets idle and protocol on distinct interfaces.
         state.set_idle(0, 0x0A);
         state.set_protocol(0, 0x01);
         state.set_idle(1, 0x05);
         state.set_protocol(1, 0x00);
+
         // Assert: Each interface keeps its own values.
         assert_eq!(state.get_idle(0), 0x0A);
         assert_eq!(state.get_protocol(0), 0x01);
