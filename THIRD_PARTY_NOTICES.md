@@ -15,7 +15,7 @@ The Rust files adapt their behavior and are not verbatim copies.
 | Firmware files | Corresponding SDK sources |
 | --- | --- |
 | `src/{board,usb,usb_hw,usb_proto}.rs` | [`EVT/EXAM/USB/Device/CompoundDev/src/Main.c`](https://github.com/openwch/ch583/blob/8c44e4d8ee2753bfb25c9d834dfa0b5c840d100d/EVT/EXAM/USB/Device/CompoundDev/src/Main.c) |
-| `src/ble/{common,hidkbd}.rs` | [`APP/hidkbd.c`](https://github.com/openwch/ch583/blob/8c44e4d8ee2753bfb25c9d834dfa0b5c840d100d/EVT/EXAM/BLE/HID_Keyboard/APP/hidkbd.c), [`Profile/hiddev.c`](https://github.com/openwch/ch583/blob/8c44e4d8ee2753bfb25c9d834dfa0b5c840d100d/EVT/EXAM/BLE/HID_Keyboard/Profile/hiddev.c) |
+| `src/ble/{common,hidkbd,scan_response}.rs` | [`APP/hidkbd.c`](https://github.com/openwch/ch583/blob/8c44e4d8ee2753bfb25c9d834dfa0b5c840d100d/EVT/EXAM/BLE/HID_Keyboard/APP/hidkbd.c), [`Profile/hiddev.c`](https://github.com/openwch/ch583/blob/8c44e4d8ee2753bfb25c9d834dfa0b5c840d100d/EVT/EXAM/BLE/HID_Keyboard/Profile/hiddev.c) |
 | `src/ble/battservice.rs` | [`Profile/battservice.c`](https://github.com/openwch/ch583/blob/8c44e4d8ee2753bfb25c9d834dfa0b5c840d100d/EVT/EXAM/BLE/HID_Keyboard/Profile/battservice.c) |
 | `src/ble/devinfo.rs` | [`Profile/devinfoservice.c`](https://github.com/openwch/ch583/blob/8c44e4d8ee2753bfb25c9d834dfa0b5c840d100d/EVT/EXAM/BLE/HID_Keyboard/Profile/devinfoservice.c) |
 | `src/ble/hidkbdservice.rs` | [`Profile/hidkbdservice.c`](https://github.com/openwch/ch583/blob/8c44e4d8ee2753bfb25c9d834dfa0b5c840d100d/EVT/EXAM/BLE/HID_Keyboard/Profile/hidkbdservice.c), [`Profile/hiddev.c`](https://github.com/openwch/ch583/blob/8c44e4d8ee2753bfb25c9d834dfa0b5c840d100d/EVT/EXAM/BLE/HID_Keyboard/Profile/hiddev.c) |

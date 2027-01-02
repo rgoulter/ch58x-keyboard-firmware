@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 library_directory="${1:?provide the Smart Keymap archive directory}"
 name="${2:?provide the image name}"
 board_file="${3:?provide a board file}"
+features="${4:-}"
 mkdir -p target/board
 sh tools/generate-board.sh "$board_file" target/board
 BOARD_RS="$(realpath target/board/board.rs)"
@@ -20,6 +21,7 @@ cargo build \
     --release \
     --locked \
     --bin dual-mode-keyboard \
+    --features "$features" \
     --jobs 1
 
 target=riscv32imac-unknown-none-elf
